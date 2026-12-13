@@ -11,6 +11,10 @@ node_modules/
 # Eleventy cache
 .cache/
 
+# Python bytecode (written next to the code whenever a site's Python runs
+# or is tested locally; never worth committing)
+__pycache__/
+
 # OS files
 Thumbs.db
 .DS_Store
