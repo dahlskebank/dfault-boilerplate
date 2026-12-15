@@ -268,7 +268,8 @@ module.exports = function (eleventyConfig) {
 	// every build), the URL only changes when the file's CONTENT changes.
 	// Used for og:image in head-meta.njk: Facebook, Telegram & co. cache a
 	// share image by its URL, so a replaced picture now gets a new URL by
-	// itself. Works for in-page images too:
+	// itself. Also for the favicon links in head-assets.njk (browsers keep
+	// the favicon for a week). Works for in-page images too:
 	//   <img src="{{ '/assets/img/photo.jpg' | v }}" …>
 	// Once every image is linked this way, the image ExpiresByType lines in
 	// src/htaccess.njk (now 1 month) could go up to 1 year.

@@ -51,10 +51,20 @@
 		   Below lg the word "Copyright" is hidden and only the icons show,
 		   so the © and the en dash also exist as visually-hidden text
 		   (.d-lg-none drops the © twin at lg+, where the word is visible,
-		   so screen readers don't hear "Copyright copyright"). #}
+		   so screen readers don't hear "Copyright copyright").
+
+		   The year range («1984 – 2026») only shows once the current year is
+		   later than startYear; in the start year itself it is just «© 2026»,
+		   not «2026 – 2026». {% year %} is the shortcode from
+		   eleventy.config.js. A shortcode prints text and can't be compared
+		   directly, so `{% set x %}…{% endset %}` captures its output into a
+		   variable first; `| trim | int` turns that text into a number. #}
+		{%- set thisYear %}{% year %}{% endset %}
+		{%- set thisYear = thisYear | trim | int %}
 		<span class="d-none d-lg-inline">Copyright</span>
 		<i class="bi bi-c-circle" aria-hidden="true"></i><span class="visually-hidden d-lg-none">©</span>
-		{{ site.footer.startYear }} <i class="bi bi-activity" aria-hidden="true"></i><span class="visually-hidden">–</span> {% year %}
+		{{ site.footer.startYear }}
+		{%- if (site.footer.startYear | int) < thisYear %} <i class="bi bi-activity" aria-hidden="true"></i><span class="visually-hidden">–</span> {{ thisYear }}{% endif %}
 		<i class="bi bi-arrow-right-short" aria-hidden="true"></i>
 		<a class="text-nowrap" href="{{ site.footer.copyrightUrl }}" title="{{ site.footer.copyrightName }} | {{ site.description }}">{{ site.footer.copyrightName }}</a><span class="d-none d-lg-inline">. All rights reserved.</span>
 		<small>{{ site.version }}</small>
