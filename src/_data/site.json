@@ -34,10 +34,12 @@
 
 	"_comment_author": [
 		"Who BUILT the website — Daniel on every site, also when the site is ABOUT someone else (credit the subject in the page content, not here).",
-		"Used by <meta name=\"author\">, humans.txt, llms.txt and the JSON-LD Person node on every page.",
+		"Used by humans.txt and llms.txt, and with showAuthor: true by <meta name=\"author\"> and the JSON-LD Person node on every page.",
 		"id = one stable URI for the same person on EVERY site (JSON-LD @id), so search engines can see that all the sites share one author.",
 		"sameAs = other pages that are unmistakably the same person (Daniel's site network)."
 	],
+	"_comment_showAuthor": "false = the author's name is in none of the pages: no <meta name=\"author\">, no article:author, no Person in the JSON-LD. Telegram shows that name in link previews, where it looks like the title of the site. true = all three are printed (a CV page, for example). humans.txt and llms.txt always name the author.",
+	"showAuthor": false,
 	"author": {
 		"name": "Daniel Dahl",
 		"url": "https://danieldahl.com",

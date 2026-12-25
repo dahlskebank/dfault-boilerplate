@@ -155,6 +155,7 @@ The CSS linter runs *before* Eleventy, so a broken stylesheet fails fast: `style
 | Key | Default | Purpose |
 |-----|---------|---------|
 | `author` | Daniel Dahl | Who **built** the website, on every site, also when the site is about someone else (credit the subject in the page content). `name`, `url` (`https://danieldahl.com`), `id` (`https://danieldahl.com/#person`, the stable JSON-LD `@id` shared by every site) and `sameAs` (Daniel's site network). Used by `<meta name="author">`, humans.txt, llms.txt, the JSON-LD Person and `article:author` |
+| `showAuthor` | `false` | `true` prints the author's name in every page: `<meta name="author">`, `article:author` and the JSON-LD Person. Off by default, because Telegram shows that name in link previews, where it looks like the title of the site. A missing key counts as `false`. Use `true` where the page is about the author (a CV) |
 | `publisher` | empty | Who **owns** the site, for JSON-LD. `id: ""` = the author is the publisher (no extra node). For a client or company: `type: "Organization"`, its own `id`, `name`, `url`, `logo` (square, at least 112x112) and `sameAs`. A `Person` publisher uses `image` instead (`logo` is only valid on an Organization) |
 | `footer` | placeholders | `copyrightName` / `copyrightUrl` (still `"Your Name"` / `"https://yoursite.com"`), `startYear`, and `links`: the network links, any number, shown in pairs on mobile. A link whose host matches `site.url` renders as plain text, so a hub site never links to itself |
 
@@ -217,7 +218,7 @@ Don't forget to add the page to `src/_data/nav.js` for navigation.
 Optional front matter, documented at the top of the file that reads it:
 
 - **Layout** (`src/_includes/base.njk`): `bodyClass` (default `d-flex flex-column`; a page's value replaces the default, so keep those two classes if the footer should still sit at the bottom of short pages), `mainClass` (default none), `containerClass` (default `container`), `cover: true` (content centred vertically between navbar and footer, used by the home page; good for splash pages like 404/403), `extraCss`, `extraScripts`, `gallery: true` (load PhotoSwipe).
-- **Meta and structured data** (`src/_includes/head-meta.njk`): `title`, `description`, `robots`, `locale`, `ogImage` + `ogImageAlt` / `ogImageWidth` / `ogImageHeight` / `ogImageType`, `ogType: article` (blog post; set `date:` too), `schemaType` (e.g. `ProfilePage`), `lastmod` (a quoted date), `jsonLd` (extra schema.org nodes), `breadcrumbSchema: false`.
+- **Meta and structured data** (`src/_includes/head-meta.njk`): `title`, `description`, `ogTitle` (title for shares only), `robots`, `locale`, `ogImage` + `ogImageAlt` / `ogImageWidth` / `ogImageHeight` / `ogImageType`, `ogType: article` (blog post; set `date:` too), `schemaType` (e.g. `ProfilePage`), `lastmod` (a quoted date), `jsonLd` (extra schema.org nodes), `breadcrumbSchema: false`.
 - **llms.txt:** `llms: false` leaves the page out.
 
 Inner pages get the title `Page | Site`; the home page gets `Site – Description`. Pages two levels deep (`/section/page/`) can show a breadcrumb trail: put `{% include "breadcrumb.njk" %}` in the page. Only a page that shows the trail also gets a BreadcrumbList node in its JSON-LD (Google: no markup for content that isn't visible); `breadcrumbSchema: false` leaves the node out anyway.
