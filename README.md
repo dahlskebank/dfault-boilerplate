@@ -94,8 +94,9 @@ Run `npm run build` before a deploy, or whenever you want every check at once. I
 |--------|--------------|
 | `npm run watch` | `eleventy --watch`: rebuild on every save (the dev loop) |
 | `npm start` | `eleventy --serve`: Eleventy's dev server on localhost (optional) |
-| `npm run build` | The full production build: lint:css → lint:js → clean → eleventy → html-validate → check:refs → minify |
+| `npm run build` | The full production build: check:root → lint:css → lint:js → clean → eleventy → html-validate → check:refs → minify |
 | `npm run clean` | Deletes `_site/` (`scripts/clean.js`). Optional folder argument; it refuses the project root, its parents and `src/` |
+| `npm run check:root` | Stops on anything in the project root that doesn't belong there (`scripts/check-root.js`) |
 | `npm run lint:css` | stylelint on `src/assets/css/*.css` |
 | `npm run lint:js` | `node --check` on every `.js`/`.mjs` in `src/assets/js/` (`scripts/check-js.js`) |
 | `npm run validate` | html-validate on `_site/**/*.html` (no rebuild, no minify) |
@@ -106,8 +107,9 @@ Run `npm run build` before a deploy, or whenever you want every check at once. I
 
 ## Build pipeline
 
-`npm run build` runs lint:css → lint:js → clean → eleventy → html-validate → check:refs → minify. Every step exits non-zero on failure, which stops the build, and `npm run deploy` with it. The build fails on:
+`npm run build` runs check:root → lint:css → lint:js → clean → eleventy → html-validate → check:refs → minify. Every step exits non-zero on failure, which stops the build, and `npm run deploy` with it. The build fails on:
 
+- a stray file or folder in the project root (`check:root`; the list of what belongs there is in `scripts/check-root.js`);
 - a CSS parse error (stylelint);
 - a JS syntax error, first per file (`lint:js`), then in the finished `bundle.js`, which Eleventy parses with Node's `vm` module (`--watch` only logs that one);
 - an html-validate error;
@@ -287,6 +289,7 @@ localStorage keys the site uses: `theme`, `flat`, `bootswatchTheme`, `cookieCons
 │   ├── bump-version.js     npm run bump:*
 │   ├── check-js.js         npm run lint:js
 │   ├── check-refs.js       npm run check:refs
+│   ├── check-root.js       npm run check:root
 │   ├── clean.js            npm run clean
 │   ├── deploy-batch.mjs    npm run deploy:batch (additive sftp batch)
 │   ├── minify.js           last step of npm run build
