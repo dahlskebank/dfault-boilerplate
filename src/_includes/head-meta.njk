@@ -39,6 +39,9 @@
 		                  BlogPosting node. Also set `date:` (published).
 		 schemaType     → JSON-LD type of the page node: "ProfilePage"
 		                  (CV / about-me), "AboutPage", "ContactPage", …
+		                  ProfilePage also needs showAuthor: true (or a
+		                  publisher) in site.json: Google requires its
+		                  mainEntity, the person the page is about.
 		                  Default "WebPage".
 		 lastmod        → QUOTED date, lastmod: "2026-10-24". Overrides the
 		                  git/file date in JSON-LD and sitemap.xml.

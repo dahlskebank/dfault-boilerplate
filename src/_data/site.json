@@ -49,7 +49,7 @@
 
 	"_comment_publisher": [
 		"Who OWNS the site → JSON-LD WebSite.publisher (home page) and the mainEntity of a `schemaType: ProfilePage` page.",
-		"Leave id empty (Daniel's own sites): the author above is also the publisher — no extra node.",
+		"Leave id empty (Daniel's own sites): no extra node. With showAuthor: true the author above is also the publisher; with false the JSON-LD names no publisher.",
 		"Client/company site: type \"Organization\", its own id (e.g. https://client.no/#organization), name, url, logo (square PNG/JPG ≥112x112 px, root-relative or full URL) and its profiles in sameAs.",
 		"type \"Person\" uses image (a portrait) instead — logo is only valid on an Organization."
 	],
