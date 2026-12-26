@@ -9,19 +9,19 @@
  *
  *  Why bother: Eleventy only COPIES these files, and html-validate
  *  never looks at JS. Without this gate, the first thing to notice a
- *  typo was terser at the very end of the build — after Eleventy had
- *  already concatenated the site-wide scripts into one bundle.js, where
- *  a single stray `)` stops ALL site-wide JS from running.
+ *  typo was terser at the very end of the build. In a site that glues its
+ *  site-wide scripts together into one bundle.js, a single stray `)`
+ *  stops ALL of them from running.
  *
  *  `node --check` = "parse this file, don't run it". It is V8, the same
  *  engine Chrome uses, so a file that passes here parses in Chrome too.
  *  Node auto-detects ES modules (import/export, top-level await), so
  *  `type: "module"` page scripts are checked correctly as well.
  *
- *  This checks each file ON ITS OWN. Problems that only appear once
- *  files are glued together (two files declaring the same top-level
- *  `const`) are caught by the bundle check in eleventy.config.js and
- *  again by terser in scripts/minify.js.
+ *  This checks each file ON ITS OWN. In a site with a bundle, problems
+ *  that only appear once files are glued together (two files declaring
+ *  the same top-level `const`) are caught by the bundle check in
+ *  eleventy.config.js and again by terser in scripts/minify.js.
  *
  *  Optional argument: a different folder to check,
  *  e.g. `node scripts/check-js.js src/assets/js/tools`.

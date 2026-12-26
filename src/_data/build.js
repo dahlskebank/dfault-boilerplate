@@ -10,10 +10,11 @@
 //   build.year             2026                        (this year, a number: footer.njk)
 //   build.securityExpires  build.time + 1 year         (security.txt Expires)
 //
-// cacheBust is appended to local CSS/JS URLs as ?v=… (head-assets.njk,
-// base.njk), so browsers fetch fresh files after every build — every
+// cacheBust is appended to the URLs of local scripts and stylesheets as ?v=…
+// (wherever a template doesn't use the `v` filter, which makes a hash of the
+// file's content), so browsers fetch fresh files after every build — every
 // --watch rebuild included. That is exactly why it lives in this per-build
-// data file and not in eleventy.config.js (see CACHE-BUSTING there).
+// data file and not in eleventy.config.js, which is read only once.
 //
 // security.txt uses securityExpires only while site.json →
 // security.expires is "". Trade-off of a rolling date: the file never goes

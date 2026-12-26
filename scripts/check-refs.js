@@ -25,10 +25,11 @@
  *
  *  A link to an #anchor is checked too: href="/legal/#cookie-policy"
  *  needs an element with id="cookie-policy" on that page. Otherwise the
- *  browser just opens the page at the top, and nobody notices. (The footer
- *  and the cookie notice link to three such ids on the legal page, which
- *  every real site rewrites.) Only href counts: the "#website" at the end
- *  of a JSON-LD "@id" is a name, not a link.
+ *  browser just opens the page at the top, and nobody notices. (In a site
+ *  with a legal page, the footer and the cookie question link to three
+ *  such ids on it, and every real site rewrites that page.) Only href
+ *  counts: the "#website" at the end of a JSON-LD "@id" is a name, not a
+ *  link.
  *
  *  "Local" = root-relative (/about/), relative (../img/x.png) or a full
  *  URL that starts with site.url. Other domains (CDNs, the footer's

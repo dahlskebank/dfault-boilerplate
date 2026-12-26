@@ -160,7 +160,7 @@ fi
 #     yoursite.com (read from site.json, not grepped out of the built home
 #     page: a contact form labelled "Your Name" is page copy, not a
 #     misconfiguration, and used to block every deploy);
-#   - the legal page still carrying the legalPlaceholder HTML comment
+#   - a legal page (if the site has one) still carrying the legalPlaceholder comment
 #     (src/legal.njk: legalPlaceholder: true also keeps it noindex, so a
 #     finished site that forgot the switch would launch with its privacy
 #     page deindexed).

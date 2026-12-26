@@ -12,9 +12,9 @@
  *
  *  It is also the LAST GATE of the build: terser has to parse
  *  every JS file to minify it, so a syntax error anywhere in
- *  _site/assets/ (including the concatenated bundle.js) makes
- *  this script exit 1 — and `npm run deploy` stops there
- *  instead of uploading a broken bundle.
+ *  _site/assets/ (including a concatenated bundle.js, in a site
+ *  that has one) makes this script exit 1 — and `npm run deploy`
+ *  stops there instead of uploading a broken script.
  *
  *  Optional argument: the build folder to minify (default _site),
  *  e.g. `node scripts/minify.js some/other/_site`.
@@ -72,7 +72,7 @@ function walk(dir, re) {
   return results;
 }
 
-// Short path for log lines: "_site/assets/js/bundle.js" instead of the full
+// Short path for log lines: "_site/assets/js/site.js" instead of the full
 // absolute Windows path.
 const rel = (file) => path.relative(process.cwd(), file).split(path.sep).join("/");
 
@@ -106,9 +106,9 @@ async function run() {
   // object, it THROWS (rejects) on a parse error. Without the per-file
   // catch, one bad file aborted the whole loop: every file after it stayed
   // unminified, and the bare `run().catch(console.error)` exited 0, so
-  // `npm run deploy` uploaded a bundle.js that could not even parse — which
-  // kills the theme toggle, offcanvas, copy buttons and cookie toast on
-  // every page at once.
+  // `npm run deploy` uploaded a script that could not even parse — which
+  // kills everything that script does (the theme button, the cookie
+  // question …) on every page at once.
   //
   // `module` must match how the browser LOADS the file (ported from another
   // site). `module: true` tells terser "top level is private", which lets
@@ -120,7 +120,7 @@ async function run() {
   //
   // So: try the safe classic-script mode first and fall back to module mode
   // only when the file genuinely needs it (import/export or top-level await,
-  // e.g. an `extraScripts: [{ src, type: "module" }]` page script). A module
+  // in a script that is loaded with type="module"). A module
   // minified as a script is merely less compact; a script minified as a
   // module is broken. `ecma: 2020` keeps modern syntax (??, ?.) as-is.
   for (const file of walk(SITE_DIR, /\.m?js$/i)) {

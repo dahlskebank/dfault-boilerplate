@@ -31,7 +31,7 @@
  *  ANOTHER site's index.html. And the same leftovers (example.com /
  *  yoursite.com in the built robots.txt or security.txt, a
  *  security.txt about to expire, the footer copyright still the
- *  template value in site.json, the legal page still marked
+ *  template value in site.json, a legal page still marked
  *  legalPlaceholder).
  *
  *  Order of operations: checks → walk → build lines → LEAK CHECK →
@@ -205,8 +205,8 @@ const footerPlaceholders = [
 if (footerPlaceholders.length) {
 	die(`src/_data/site.json still has the template value in ${footerPlaceholders.join(" and ")}. Fix and rebuild.`);
 }
-// The legal page carries this HTML comment while src/legal.njk still has
-// legalPlaceholder: true — which also keeps it noindex. A finished site that
+// A legal page (if the site has one) carries this HTML comment while
+// src/legal.njk still has legalPlaceholder: true — which also keeps it noindex. A finished site that
 // forgot the switch would launch with its privacy page deindexed.
 if (/<!-- legalPlaceholder: true/.test(builtText("legal/index.html"))) {
 	die(`${rel(LOCAL_DIR)}/legal/index.html is still the placeholder legal text: set legalPlaceholder: false in src/legal.njk (after replacing the text) and rebuild.`);

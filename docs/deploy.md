@@ -249,7 +249,8 @@ refuses when:
 - `site.json` still has `footer.copyrightName: "Your Name"` or a
   `yoursite.com` `copyrightUrl` (read from `site.json` itself, so a contact
   form labelled "Your Name" on the home page doesn't count);
-- `legal/index.html` still carries the `legalPlaceholder: true` HTML comment
+- `legal/index.html`, in a site that has one, still carries the
+  `legalPlaceholder: true` HTML comment
   (`src/legal.njk` still has the switch on, which also keeps that page
   noindex).
 

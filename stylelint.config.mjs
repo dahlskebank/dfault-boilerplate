@@ -7,14 +7,13 @@
 // that adds ~250 formatting opinions on this codebase and formatting is
 // Prettier's job.
 //
-// Origin: 2026-08-27 — a `*/` inside a header comment ("/order/*/") closed the
-// comment early and silently killed 5 rules in order-tool.css for 3 months.
+// Origin: 2026-08-27 — a `*/` inside a header comment ("/page/*/") closed the
+// comment early and silently killed 5 rules on a live site for 3 months.
 export default {
 	extends: ["stylelint-config-recommended"],
 	rules: {
-		// Fires on every .high-contrast-* override in style.css. Those are
-		// deliberately ordered (theme overrides come last) and the rule is
-		// notorious for false positives. Off.
+		// Fires on theme overrides. Those are deliberately ordered (they come
+		// last) and the rule is notorious for false positives. Off.
 		"no-descending-specificity": null,
 	},
 };
