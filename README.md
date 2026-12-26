@@ -31,16 +31,17 @@ There is one way to start a site: **clone, then detach.** A clone brings only wh
    git remote -v                        # the (push) line must say DISABLED
    ```
    `git remote rename` carries each branch's upstream over to the renamed remote (`git branch -vv` lists them). Without `--unset-upstream`, a VS Code Sync or `git pull` would still merge boilerplate commits into the new site (only the push would fail). Add the site's own repo as `origin` whenever it gets one. Undo: `git remote set-url --push boilerplate https://github.com/dahlskebank/dfault-boilerplate.git` and `git branch -u boilerplate/dfault`.
-3. **Rename the package.** In `package.json`, set `"name"` (e.g. `"mysite-no"`) and `"version": "0.1.0"`. Then run `npm install`, which also writes the new name and version into `package-lock.json`.
+3. **Rename the package.** In `package.json`, set `"name"` (e.g. `"mysite-no"`), `"description"` (it still describes the boilerplate) and `"version": "0.1.0"`. Then run `npm install`, which also writes the new name and version into `package-lock.json`.
 4. **Fill in `src/_data/site.json`** (all keys: [site.json reference](#sitejson-reference)):
    - `version` → `"v0.1.0"`.
-   - The placeholders: `name`, `url` (no trailing slash), `description`, `lang` / `locale`, `security.contact`, `footer.copyrightName` / `copyrightUrl`, `ogImage` / `ogImageAlt`, and `publisher` for a client or company site. Every build prints a `[site.json] Placeholder/stale values` warning while `name`, `url`, `description`, `security.contact` or the footer copyright still hold template values (`lang`, `ogImage` and `publisher` aren't checked), and `deploy.sh` refuses to deploy while `url` is still `example.com`.
+   - The placeholders: `name`, `url` (no trailing slash), `description`, `lang` / `locale`, `security.contact`, `footer.copyrightName` / `copyrightUrl`, `footer.startYear` (a placeholder year), `ogImage` / `ogImageAlt` (they still describe the boilerplate's picture: see [Favicons and share image](#favicons-and-share-image)), and `publisher` for a client or company site. `security.preferredLanguages` defaults to `"en, no"`: put your site's main language first when it isn't English. Every build prints a `[site.json] Placeholder/stale values` warning while `name`, `url`, `description`, `security.contact` or the footer copyright still hold template values (`lang`, `ogImage` and `publisher` aren't checked), and `deploy.sh` refuses to deploy while `url` is still `example.com`.
+   - **Keep `description` short.** The home page has no `title`, so its `<title>` is `name – description` (`head-meta.njk`), and html-validate's `long-title` rule fails the build above 70 characters. Name + ` – ` + description must fit, which a full sentence usually doesn't. Either shorten `description`, or give `src/index.njk` its own `title:` in front matter (the home page then reads `title | name`).
    - `demoPages` and `bootswatchSwitcher` → `false`. Do it now, or at the latest before launch if you still want the switcher while you choose a theme.
 5. **New Peacock colour:** change `"peacock.color"` in `.vscode/settings.json` (or run *Peacock: Change to a Favorite Color*), so the window no longer looks like the template.
 6. **CLAUDE.md:** rewrite the `## This project` block for the new site and delete its marker line. Keep the rest.
 7. **Deploy config:** copy `.env.example` to `.env` and fill it in (see [docs/deploy.md](docs/deploy.md#setup-checklist-for-a-new-project-derived-from-this-boilerplate)).
 8. **Local Apache (Daniel: Laragon):** add a vhost whose DocumentRoot is the new project's `_site/`, and a hosts-file line for the domain. Then `npm run watch` and open the site at that domain.
-9. **Replace the placeholder content:** the [favicon set and share image](#favicons-and-share-image), the legal text in `src/legal.njk` (then set `legalPlaceholder: false`, which also lifts its noindex), and the home, about and showcase copy.
+9. **Replace the placeholder content:** the [favicon set and share image](#favicons-and-share-image), the legal text in `src/legal.njk` (then set `legalPlaceholder: false`, which also lifts its noindex), and the home, about and showcase copy. To drop the demo pages instead, see [Removing the demo pages](#removing-the-demo-pages).
 10. **First commit** of the new site. From here on, bump versions with `npm run bump:patch|minor|major`.
 
 **Don't copy `.claude/`** from the boilerplate or from another project. Its `settings.local.json` holds approvals granted once for unrelated tasks (`npm run *`, for example, which includes `npm run deploy`). Let each project collect its own. A clone never brings it, because `.claude/` is gitignored.
@@ -191,6 +192,16 @@ The CSS linter runs *before* Eleventy, so a broken stylesheet fails fast: `style
 | `flatToggle` | `true` | The Flat mode button and its JS. `false` hides the button, leaves `flat-toggle.js` out of the bundle, and ignores a visitor's saved Flat choice. A missing key counts as `true` |
 | `bootswatchSwitcher` | `true` | Dev tool: the Bootswatch picker in the offcanvas menu (and its JS). Set to `false` on a derived site |
 | `demoPages` | `true` | Demo pages (today `/cheatsheet/`) and the nav.js items marked `demo: true`. `false` = the pages aren't built and the nav items are hidden. Set to `false` on a derived site |
+
+### Removing the demo pages
+
+`demoPages: false` only affects `/cheatsheet/`: `cheatsheet.njk` sets its `permalink` to `false` (so it isn't built) and its `nav.js` entry is marked `demo: true`. `about.njk` and `showcase.njk` are ordinary pages: they are always built, always in the nav and in sitemap.xml / llms.txt, and the home page links to both. To remove them from a derived site:
+
+1. Delete `src/about.njk`, `src/showcase.njk` and `src/cheatsheet.njk` (and what only they use: `src/assets/js/cheatsheet.js`, and the showcase picture `src/assets/img/dfault-boilerplate-v1.jpg`).
+2. Remove their entries from `items` in `src/_data/nav.js`. An empty list works.
+3. Remove the "Learn More" / "View Showcase" buttons in `src/index.njk`, together with the `<p>` around them (left behind, it is an empty paragraph with a margin).
+
+Nothing else refers to these pages: the sitemap, llms.txt and the checks are generated from whatever pages exist, and a build without them passes html-validate and `check:refs`.
 
 ### Navigation
 
@@ -374,6 +385,35 @@ PHP / Node references the absolute path through a per-environment, gitignored `s
 - SSH keys (their own concern)
 
 The boilerplate doesn't ship code for this — most static sites don't need it. The first dynamic project (e.g. one with a SQLite-backed admin) introduces the pattern; subsequent projects copy it.
+
+## Server-side code (PHP, Python)
+
+The boilerplate is static, but a site can carry server-side code along. Eleventy only builds files in formats it knows (`.njk`, `.md`, `.html` …), so `.php` and `.py` files in `src/` are ignored until you pass them through. Two kinds of files, two kinds of folders:
+
+- **Files the browser asks for** (a form handler, an API endpoint) go in a normal folder, e.g. `src/api/contact.php` → `/api/contact.php`.
+- **Code only those files use** (functions, config, Python scripts) goes in an underscore folder (`src/_php/`, `src/_py/`) that is blocked over HTTP. The public file loads it from disk, which the block doesn't affect: `require __DIR__ . "/../_php/lib.php";`
+
+Copy each folder in `eleventy.config.js`. A folder you forget is left out without a warning, and the build still passes:
+
+```js
+eleventyConfig.addPassthroughCopy("src/api");
+eleventyConfig.addPassthroughCopy("src/_php");
+eleventyConfig.addPassthroughCopy("src/_py", {
+	// Python writes bytecode into __pycache__ when the code runs locally. Keep it out of _site/ (and the deploy).
+	filter: (relPath) => !/(^|[\\/])__pycache__([\\/]|$)/.test(relPath),
+});
+```
+
+The underscore only marks the folder as private by convention, so block it over HTTP in `src/htaccess.njk`. Put one `RewriteRule` per folder in its own `<IfModule mod_rewrite.c>` block after the "Block TRACE and TRACK methods" block, so it comes after the HTTPS and www redirects and the `index.html` strip:
+
+```apache
+<IfModule mod_rewrite.c>
+	RewriteEngine On
+	RewriteRule ^_(php|py)/ - [F,L]
+</IfModule>
+```
+
+A site that reads query strings in PHP should also reconsider the commented-out query string filter in the same file. Data the code writes at runtime (databases, uploads, logs) stays outside the project in `.data/<project>/`, see [Runtime data](#runtime-data--dataproject-convention).
 
 ## Deployment
 
