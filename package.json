@@ -17,6 +17,7 @@
     "check:root": "node scripts/check-root.js",
     "check:refs": "node scripts/check-refs.js",
     "compare": "node scripts/compare-shared.mjs",
+    "phone": "node scripts/serve-phone.mjs",
     "deploy": "npm run build && ./deploy.sh _site",
     "deploy:batch": "node scripts/deploy-batch.mjs",
     "bump:patch": "node scripts/bump-version.js patch",

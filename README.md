@@ -112,6 +112,7 @@ Run `npm run build` before a deploy, or whenever you want every check at once. I
 | `npm run validate` | html-validate on `_site/**/*.html` (no rebuild, no minify) |
 | `npm run check:refs` | Local reference checker on `_site/` (`scripts/check-refs.js`; optional folder argument) |
 | `npm run compare` | In a site made from this boilerplate, or in dfault-bare: which shared files differ from this project ([Shared files](#shared-files)) |
+| `npm run phone` | Shows `_site/` to a phone on the same Wi-Fi, and prints the address to type. Google Analytics is left out |
 | `npm run deploy` | `npm run build`, then `./deploy.sh _site` ([Deployment](#deployment)) |
 | `npm run deploy:batch` | Additive sftp batch for shells without a terminal (`scripts/deploy-batch.mjs`) |
 | `npm run bump:patch` / `bump:minor` / `bump:major` | Bumps site.json `version` (shown in the footer) and keeps package.json and package-lock.json in step |
@@ -361,6 +362,7 @@ localStorage keys the site uses: `theme`, `flat`, `bootswatchTheme`, `cookieCons
 │   ├── clean.js            npm run clean
 │   ├── deploy-batch.mjs    npm run deploy:batch (additive sftp batch)
 │   ├── minify.js           last step of npm run build
+│   ├── serve-phone.mjs     npm run phone
 │   └── site-data.js        reads site.json (or site.js) for eleventy.config.js, check-refs.js and both deploy paths
 ├── docs/                   docs written to be read later (pushed with the repo)
 │   └── deploy.md           deploy setup, safety notes, troubleshooting

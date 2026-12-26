@@ -26,6 +26,7 @@ repo (README.md → "Starting a new site"). Fixes made in a derived site are por
   `.htmlvalidate.json` / `.htmlvalidateignore` from the checked files' folders, so a folder outside it is validated
   with the default rules (hundreds of false errors).
 - Single checks: `npm run lint:css`, `npm run lint:js`, `npm run validate` (html-validate on `_site/`), `npm run check:refs`.
+- See it on Daniel's phone before it is live: `npm run phone` (run it in the background), then give him the address it prints.
 - `npm run bump:patch|minor|major`: bumps the footer version in site.json, plus package.json and package-lock.json.
 - Deploy only when Daniel asks. `npm run deploy` = build + `deploy.sh` (lftp `mirror --delete` to production);
   `DRY_RUN=1 ./deploy.sh _site` previews it. lftp hangs in a shell without a terminal (Claude's): use the additive

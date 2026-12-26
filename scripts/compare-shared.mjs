@@ -34,6 +34,7 @@ export const SHARED = [
 	"scripts/compare-shared.mjs",
 	"scripts/deploy-batch.mjs",
 	"scripts/minify.js",
+	"scripts/serve-phone.mjs",
 	"scripts/site-data.js",
 	"deploy.sh",
 	"docs/deploy.md",
