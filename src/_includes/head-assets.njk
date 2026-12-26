@@ -39,11 +39,18 @@
 		                                       Google Search's favicon docs don't list
 		                                       SVG, hence the PNG/ICO alongside it
 		src/assets/img/apple-touch-icon.png    180x180 home-screen icon
-		src/assets/img/web-app-manifest-*.png  192/512 + 512 maskable (site.webmanifest) #}
-<link rel="icon" type="image/png" href="/assets/img/favicon-96x96.png" sizes="96x96" />
-<link rel="icon" type="image/svg+xml" href="/assets/img/favicon.svg" />
-<link rel="shortcut icon" href="/favicon.ico" />
-<link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png" />
+		src/assets/img/web-app-manifest-*.png  192/512 + 512 maskable (site.webmanifest)
+	`| v` (eleventy.config.js) adds ?v=<hash of the file's content>.
+	.htaccess lets browsers keep favicon.ico for a week and the PNG and
+	SVG icons for a month, and every new site replaces the placeholder
+	set: without a new URL, a browser that already loaded the old icon
+	can keep showing it that long.
+	The hash changes by itself when a file does, and stays the same
+	from build to build while it doesn't. #}
+<link rel="icon" type="image/png" href="{{ '/assets/img/favicon-96x96.png' | v }}" sizes="96x96" />
+<link rel="icon" type="image/svg+xml" href="{{ '/assets/img/favicon.svg' | v }}" />
+<link rel="shortcut icon" href="{{ '/favicon.ico' | v }}" />
+<link rel="apple-touch-icon" sizes="180x180" href="{{ '/assets/img/apple-touch-icon.png' | v }}" />
 <meta name="apple-mobile-web-app-title" content="{{ site.webmanifest.shortName or site.name }}" />
 <link rel="manifest" href="/site.webmanifest" />
 
