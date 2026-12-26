@@ -17,7 +17,8 @@ layout: false
 	the same trick head-meta.njk uses for JSON-LD.
 
 	Values fall back to the main site.json keys, so a new site only
-	has to change site.name / site.themeColor once.
+	has to change site.name / site.themeColor once. (A site that is
+	always dark, `theme: "dark"` in dfault-bare, uses themeColorDark.)
 
 	id / start_url / scope "/": the installed app is the whole site and
 	always opens on the home page (without start_url it opens on
@@ -39,7 +40,7 @@ layout: false
 	"start_url": "/",
 	"scope": "/",
 	"display": "standalone",
-	"theme_color": {{ (site.webmanifest.themeColor or site.themeColor) | dump | safe }},
+	"theme_color": {{ (site.webmanifest.themeColor or (site.themeColorDark if site.theme == "dark" else site.themeColor)) | dump | safe }},
 	"background_color": {{ (site.webmanifest.backgroundColor or "#ffffff") | dump | safe }},
 	"icons": [
 		{
