@@ -114,12 +114,12 @@ Run `npm run build` before a deploy, or whenever you want every check at once. I
 - a CSS parse error (stylelint);
 - a JS syntax error, first per file (`lint:js`), then in the finished `bundle.js`, which Eleventy parses with Node's `vm` module (`--watch` only logs that one);
 - an html-validate error;
-- a local file that is missing or has the wrong upper/lower case (`check:refs`);
+- a local file that is missing or has the wrong upper/lower case, or a link to an `#anchor` that isn't on the page (`check:refs`);
 - a minify failure (the error names the file, line and column).
 
 **Placeholder warning:** every build prints a warn-only `[site.json] Placeholder/stale values` list (template `url`, `name`, `description`, "Your Name", `example.com` / `yoursite.com` in `security.contact`, `author.url` or `footer.copyrightUrl`, a trailing slash on `url`, a `security.expires` date that has passed or is close). In the boilerplate itself these are expected; on a real site, clear them.
 
-**Reference checker** (`scripts/check-refs.js`): every local `href`, `src`, `srcset` and `poster`, every URL on `site.url` (canonical, og:image, JSON-LD, sitemap, robots.txt, security.txt, llms.txt), CSS `url()` and `@import`, the webmanifest icons and the `.htaccess` ErrorDocument targets must point at a file in `_site/` with exactly the same upper/lower case. Windows doesn't care about case; the Linux web host does. The webmanifest must also be valid JSON. Paths that exist only on the server go in `IGNORE_PREFIXES` at the top of the script.
+**Reference checker** (`scripts/check-refs.js`): every local `href`, `src`, `srcset` and `poster`, every URL on `site.url` (canonical, og:image, JSON-LD, sitemap, robots.txt, security.txt, llms.txt), CSS `url()` and `@import`, the webmanifest icons and the `.htaccess` ErrorDocument targets must point at a file in `_site/` with exactly the same upper/lower case. Windows doesn't care about case; the Linux web host does. The webmanifest must also be valid JSON. A link with an `#anchor` needs that `id` on the page it points to, on the same page or another one. When you rewrite `src/legal.njk`, keep the ids `privacy-policy`, `cookie-policy` and `terms-of-service` (the footer and the cookie notice link to them), or change those links too. Paths that exist only on the server, and ids that JavaScript adds in the browser, go in `IGNORE_PREFIXES` at the top of the script.
 
 The minifier walks `_site/assets/`, compresses `.css` with clean-css and `.js` / `.mjs` with terser, skipping files already named `.min.*`. A file with `import`/`export` or top-level `await` is retried in terser's ES-module mode.
 
