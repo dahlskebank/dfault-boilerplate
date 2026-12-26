@@ -23,7 +23,7 @@
  *    npm run watch  →  Rebuilds _site/ on every save (Laragon serves
  *                      _site/ on the project's local domain)
  *    npm run build  →  Full production build into _site/:
- *                      lint:css → lint:js → clean → eleventy →
+ *                      check:root → lint:css → lint:js → clean → eleventy →
  *                      html-validate → check-refs → minify
  *    npm start      →  Optional: Eleventy's own live-reload dev
  *                      server (localhost) instead of Laragon

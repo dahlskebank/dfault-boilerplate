@@ -16,7 +16,7 @@ repo (README.md → "Starting a new site"). Fixes made in a derived site are por
 
 - Dev loop: `npm run watch` (`eleventy --watch`), then open the project's local domain. Laragon (Apache) serves `_site/`,
   so the generated `.htaccess` applies as on the live host. Don't point Daniel at `npm start` or localhost:8080.
-- `npm run build`: lint:css → lint:js → clean (deletes `_site/`) → eleventy → html-validate → check:refs → minify.
+- `npm run build`: check:root → lint:css → lint:js → clean (deletes `_site/`) → eleventy → html-validate → check:refs → minify.
   Any failure exits non-zero (stylelint uses 2). It rewrites `_site/`, so while another session is working, build into a scratch folder instead:
   `npx @11ty/eleventy --output=_temp/build-<name>`, then `npx html-validate "_temp/build-<name>/**/*.html"` and
   `node scripts/check-refs.js _temp/build-<name>`. Keep that folder inside the project: html-validate finds
@@ -62,6 +62,7 @@ entry points, README.md, CLAUDE.md and LICENSE only. Ask before adding anything 
 | Script whose output is committed | `scripts/<verb-noun>.mjs` |
 | Decisions · ideas | `docs/decisions.md` (`## YYYY-MM-DD — decision`, newest first) · `docs/ideas.md` |
 
+- The build stops on anything in the root that isn't on the list in `scripts/check-root.js`.
 - Never put docs, plans or scratch inside `src/`: Eleventy builds and publishes almost everything there.
 - `_temp/` is disposable. Project-wide Grep/Glob skip it (it's gitignored), so name the path to search it.
   Before a tracked file cites something in `_temp/`, move that thing into `docs/`.

@@ -9,11 +9,12 @@
   "scripts": {
     "start": "eleventy --serve",
     "watch": "eleventy --watch",
-    "build": "npm run lint:css && npm run lint:js && npm run clean && eleventy && html-validate \"_site/**/*.html\" && npm run check:refs && node scripts/minify.js",
+    "build": "npm run check:root && npm run lint:css && npm run lint:js && npm run clean && eleventy && html-validate \"_site/**/*.html\" && npm run check:refs && node scripts/minify.js",
     "clean": "node scripts/clean.js",
     "validate": "html-validate \"_site/**/*.html\"",
     "lint:css": "stylelint \"src/assets/css/*.css\"",
     "lint:js": "node scripts/check-js.js",
+    "check:root": "node scripts/check-root.js",
     "check:refs": "node scripts/check-refs.js",
     "deploy": "npm run build && ./deploy.sh _site",
     "deploy:batch": "node scripts/deploy-batch.mjs",
