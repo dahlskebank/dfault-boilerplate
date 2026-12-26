@@ -179,47 +179,50 @@ footer .dd-footer-row a:is(:hover, :focus-visible, :active) {
 /*--------------------------------------------------------------
 1.3		Scrollbar and selection
 
-	Custom scrollbar — Firefox uses scrollbar-color / scrollbar-width;
-	Chromium and Safari use the ::-webkit-scrollbar pseudo-elements.
-	The @supports-gate keeps the Firefox syntax from firing in engines
-	that already honor the webkit rules, so there's one source of
-	truth per engine. Token-driven via Bootstrap CSS variables, so
-	the scrollbar follows the active theme automatically.
+	Only the COLOURS are here. The scrollbar itself (10px, square, no
+	arrows) is in scrollbar.css, a file without any Bootstrap in it, so
+	a site that drops Bootstrap keeps its scrollbar.
+
+	The colours come from Bootstrap's tokens, so the scrollbar follows
+	the active theme by itself.
+
+	Why [data-bs-theme] too, and not just :root: a variable built from
+	other variables is worked out where it is SET, and children inherit
+	the finished colour. Set on :root alone, a dark block on a light
+	page (<div data-bs-theme="dark">) would get the light page's
+	scrollbar. This way the colours are worked out again there.
 
 	Thumb = --bs-tertiary-color (3.08:1 light / 3.78:1 dark against
 	the track). --bs-border-color was 1.24:1 / 1.63:1 — a styled
 	control should reach 3:1 so low-vision users can find it.
+
+	Track: a 6% tint of the body colour instead of --bs-tertiary-bg,
+	which the dark designed Bootswatch themes leave at #f8f9fa in Light
+	mode — a bright stripe beside a near-black page (see 4.2).
 --------------------------------------------------------------*/
 
+:root,
+[data-bs-theme] {
+	--scroll-track: rgba(var(--bs-body-color-rgb), 0.06);
+	--scroll-thumb: var(--bs-tertiary-color);
+	--scroll-hover: var(--bs-primary);
+	--select: rgba(var(--bs-primary-rgb), 0.3);
+}
+
+/* Firefox doesn't know ::-webkit-scrollbar and has two properties of its
+   own. The @supports test hides them from Chrome, which would otherwise
+   follow them and ignore scrollbar.css. */
 @supports not selector(::-webkit-scrollbar) {
 	html {
 		scrollbar-width: auto;
-		scrollbar-color: var(--bs-tertiary-color) rgba(var(--bs-body-color-rgb), 0.06);
+		scrollbar-color: var(--scroll-thumb) var(--scroll-track);
 	}
 }
 
-/* Track: a 6% tint of the body colour instead of --bs-tertiary-bg,
-   which the dark designed Bootswatch themes leave at #f8f9fa in Light
-   mode — a bright stripe beside a near-black page (see 4.2). */
-
-::-webkit-scrollbar {
-	width: 10px;
-	height: 10px;
-}
-::-webkit-scrollbar-track {
-	background: rgba(var(--bs-body-color-rgb), 0.06);
-}
-::-webkit-scrollbar-thumb {
-	background: var(--bs-tertiary-color);
-}
-::-webkit-scrollbar-thumb:hover {
-	background: var(--bs-primary);
-}
-
-/* Body colour, not --bs-emphasis-color (#000 on the dark designed
+/* The text colour of a selection; scrollbar.css sets its background.
+   Body colour, not --bs-emphasis-color (#000 on the dark designed
    Bootswatch themes in Light mode, see 4.2). */
 ::selection {
-	background: rgba(var(--bs-primary-rgb), 0.3);
 	color: var(--bs-body-color);
 }
 

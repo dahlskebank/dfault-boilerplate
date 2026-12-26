@@ -1,0 +1,33 @@
+/* ============================================================
+ *  SCROLLBAR.CSS: Daniel's scrollbar, on every page of every site
+ * ============================================================
+ *  10px, square, no arrows, and the site's own colour on hover.
+ *
+ *  It has a file of its own because it kept getting lost: it used to be
+ *  a part of style.css, written with Bootstrap's colours, so a site that
+ *  dropped Bootstrap lost its scrollbar too. This file needs nothing but
+ *  four colours, and works without them as well. Set them on :root in
+ *  the site's own CSS:
+ *
+ *    --scroll-track, --scroll-thumb, --scroll-hover, --select
+ *
+ *  Don't add `scrollbar-color` or `scrollbar-width` where Chrome can see
+ *  them: it then ignores everything below and draws its own scrollbar.
+ * ============================================================ */
+
+::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+::-webkit-scrollbar-track {
+	background: var(--scroll-track, #8882);
+}
+::-webkit-scrollbar-thumb {
+	background: var(--scroll-thumb, #888);
+}
+::-webkit-scrollbar-thumb:hover {
+	background: var(--scroll-hover, #ffc107);
+}
+::selection {
+	background: var(--select, #ffc1074d);
+}

@@ -293,7 +293,7 @@ Edit `src/assets/css/style.css`. The file is organized in numbered sections with
 
 Buttons: `btn-primary` / `btn-outline-primary` for main actions, `btn-success` only for confirmations. Print styles are in §9.0 (navbar, offcanvas, toast and skip link hidden; a dark-mode page prints light). Custom fonts: set `googleFontsUrl` and `fontOverride: true` in site.json, then put your font first in the stack in §1.0.
 
-`flat.css` holds Flat mode. `high-contrast.css` holds the three HC modes; they are custom and still in progress.
+`scrollbar.css` holds the scrollbar (10px, square, the theme's colour on hover) and works without Bootstrap: keep it if a site drops Bootstrap, and set its four colours (`--scroll-track`, `--scroll-thumb`, `--scroll-hover`, `--select`). Here style.css §1.3 sets them. `flat.css` holds Flat mode. `high-contrast.css` holds the three HC modes; they are custom and still in progress.
 
 ### CDN versions
 
@@ -370,7 +370,7 @@ src/
 │   ├── bootswatch-switcher.njk      26-theme collapsible switcher (dev tool)
 │   └── hc-svg-filters.njk  SVG filters used by the high-contrast modes
 ├── assets/
-│   ├── css/                style.css (your styles), flat.css, high-contrast.css
+│   ├── css/                style.css (your styles), scrollbar.css, flat.css, high-contrast.css
 │   ├── js/                 JS sources — site-wide files are bundled at build time
 │   └── img/                Images, favicons, OG image
 ├── index.njk               Home page

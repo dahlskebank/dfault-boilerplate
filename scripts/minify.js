@@ -30,8 +30,8 @@ const { minify } = require("terser");
 const OUT_DIR = process.argv[2] ? path.resolve(process.argv[2]) : path.join(__dirname, "..", "_site");
 const SITE_DIR = path.join(OUT_DIR, "assets");
 
-// Per-build cache-bust token for relative ES-module imports (ported from the
-// fg project). .htaccess caches JS for a year, and the entry
+// Per-build cache-bust token for relative ES-module imports (ported from
+// another site). .htaccess caches JS for a year, and the entry
 // <script src="…?v={{ build.cacheBust }}"> gets a new URL on every build, but the
 // files it IMPORTS (`import "./x.js"`) did not: after a change to an imported
 // module, a returning visitor kept the old copy for up to a year. A new value
@@ -110,8 +110,8 @@ async function run() {
   // kills the theme toggle, offcanvas, copy buttons and cookie toast on
   // every page at once.
   //
-  // `module` must match how the browser LOADS the file (ported from the fg
-  // project). `module: true` tells terser "top level is private", which lets
+  // `module` must match how the browser LOADS the file (ported from another
+  // site). `module: true` tells terser "top level is private", which lets
   // it unwrap IIFEs and rename top-level names to single letters. Right for
   // an ES module, destructive for a classic <script>: its top-level names
   // share ONE global scope with every other classic script, so two minified

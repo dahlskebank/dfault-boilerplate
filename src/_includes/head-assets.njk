@@ -131,6 +131,11 @@
 		crossorigin="anonymous">
 {% endif %}
 
+{# --- Scrollbar ---
+	A file of its own, without Bootstrap, so it can't get lost when a
+	site drops Bootstrap. style.css §1.3 gives it the theme's colours. #}
+<link rel="stylesheet" href="/assets/css/scrollbar.css?v={{ build.cacheBust }}">
+
 {# --- Your custom stylesheet (loaded LAST so it can override everything above) --- #}
 <link rel="stylesheet" href="/assets/css/style.css?v={{ build.cacheBust }}" id="site-css" media="all">
 
