@@ -96,7 +96,7 @@ Run `npm run build` before a deploy, or whenever you want every check at once. I
 | `npm start` | `eleventy --serve`: Eleventy's dev server on localhost (optional) |
 | `npm run build` | The full production build: check:root → lint:css → lint:js → clean → eleventy → html-validate → check:refs → minify |
 | `npm run clean` | Deletes `_site/` (`scripts/clean.js`). Optional folder argument; it refuses the project root, its parents and `src/` |
-| `npm run check:root` | Stops on anything in the project root that doesn't belong there (`scripts/check-root.js`) |
+| `npm run check:root` | Stops on anything in the project root that git would commit and that isn't on the list in `scripts/check-root.js`. Ignored files don't count |
 | `npm run lint:css` | stylelint on `src/assets/css/*.css` |
 | `npm run lint:js` | `node --check` on every `.js`/`.mjs` in `src/assets/js/` (`scripts/check-js.js`) |
 | `npm run validate` | html-validate on `_site/**/*.html` (no rebuild, no minify) |
