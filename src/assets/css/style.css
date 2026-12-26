@@ -733,8 +733,7 @@ footer:has(> .dd-footer-inner) {
 /* Group divider INSIDE a section (offcanvas-menu.njk draws one where two
    neighbouring children have a different `group`, see nav.js). Indented to
    the child links' text and faded, so it reads as a break within the
-   section; the full-width rule above already means "new section".
-   (Ported from the fg project.) */
+   section; the full-width rule above already means "new section". */
 .dd-offcanvas-nav .dd-offcanvas-divider-inset {
 	margin-left: 2.5rem;
 	opacity: 0.55;
@@ -790,7 +789,7 @@ button.nav-link.dd-bootswatch-option {
 }
 
 /* Bootswatch switcher's collapsible header (bootswatch-switcher.njk,
-   ported from the fg project). Looks like a 4.3 section label, but it
+   ported from another site). Looks like a 4.3 section label, but it
    is a real <button>: keyboard-reachable, with aria-expanded.
    It deliberately does NOT carry .dd-offcanvas-section, because
    high-contrast.css dims that class to 70% opacity — meant for passive

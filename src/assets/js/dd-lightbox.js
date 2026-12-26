@@ -5,9 +5,7 @@
  *
  *  ONE PhotoSwipe 5 setup for the whole site. Bundled into
  *  /assets/js/bundle.js just before dfault.js, which calls it for
- *  the site-wide .pswp-gallery auto-init. Ported from the fg
- *  project's fg-lightbox.js (fg-pswp → dd-pswp,
- *  window.fgLightbox → window.ddLightbox).
+ *  the site-wide .pswp-gallery auto-init.
  *
  *  PhotoSwipe itself (two UMD scripts + one stylesheet from
  *  jsDelivr) is only loaded on pages that need it — see
@@ -35,7 +33,7 @@
  *
  *  MIGRATING AN OLDER SITE: galleries written for the old
  *  `children: "a"` setup (plain <a data-pswp-width…> links in a
- *  .pswp-gallery, e.g. reservedekk.no's contact sheet) lose their
+ *  .pswp-gallery, a contact sheet for example) lose their
  *  lightbox SILENTLY once these files are ported: PhotoSwipe isn't
  *  loaded and the links just open the image in a new tab. Add
  *  class="dd-pswp" to every gallery <a>, or set `gallery: true` in
@@ -55,7 +53,7 @@
  *       - Thumbnail is a smaller render: it still carries the true
  *         ASPECT RATIO, so scale it up until its longest side hits
  *         data-pswp-max (e.g. data-pswp-max="1600"), or use it as
- *         is when there's no data-pswp-max. That's how fg got
+ *         is when there's no data-pswp-max. That's how one site got
  *         non-square photos right where hand-typed sizes were
  *         wrong and stretched them.
  *    3. Nothing to measure (thumbnail not decoded, nothing

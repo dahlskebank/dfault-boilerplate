@@ -121,6 +121,12 @@ FileETag None
 AddType image/svg+xml svg svgz
 AddEncoding gzip svgz
 AddType image/avif avif
+#     .webp: the production host sent it with no Content-Type (2026-12-19).
+AddType image/webp webp
+#     Older lists call these application/font-woff, and then the caching
+#     rule for fonts further down doesn't match.
+AddType font/woff woff
+AddType font/woff2 woff2
 AddType application/manifest+json webmanifest
 AddType video/mp4 mp4
 #     .ico: many hosts (Domeneshop included) say image/vnd.microsoft.icon;
@@ -193,7 +199,7 @@ AddType image/x-icon ico cur
 #     to text/javascript (the IANA registration); older builds, including
 #     Domeneshop's today, still say application/javascript. A rule keyed
 #     on only one of them silently stops applying the day the server's
-#     mime table changes. (Measured on fg, 2026-09-11: local Apache 2.4.62
+#     mime table changes. (Measured 2026-09-11: local Apache 2.4.62
 #     served JS as text/javascript with NO cache header, while production,
 #     on application/javascript, had the full year.)
 #     text/plain and the XML types cover robots.txt, llms.txt, humans.txt,

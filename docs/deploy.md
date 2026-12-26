@@ -12,8 +12,8 @@ From any terminal in the project root:
 npm run deploy
 ```
 
-Runs `npm run build` (lint:css → lint:js → clean → Eleventy → html-validate →
-check:refs → minify) and then `./deploy.sh _site`, which `lftp mirror`s the
+Runs `npm run build` (check:root → lint:css → lint:js → clean → Eleventy →
+html-validate → check:refs → minify) and then `./deploy.sh _site`, which `lftp mirror`s the
 build output to the remote folder, **deleting any remote files that no longer
 exist locally** (except the remote-only files listed in
 [`EXCLUDES`](#remote-only-files-excludes)). If any build step fails, the deploy

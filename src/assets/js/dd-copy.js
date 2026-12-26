@@ -163,8 +163,8 @@
 	 *   if (ok) window.ddCopySuccess(btn, "Copied with formatting");
 	 *   else    window.ddCopyError(btn, "Copy was blocked");
 	 *
-	 * (Ported from the fg project, where the first caller copies an Outlook
-	 * mail body with formatting.)
+	 * (First used on another site, to copy a mail body into Outlook with its
+	 * formatting.)
 	 */
 	window.ddCopySuccess = function (btn, msg) {
 		if (!btn) return;
@@ -243,7 +243,7 @@
 	}
 
 	// The PRISTINE class string of each icon we have ever flashed, and the
-	// pending revert timer for each button. (Ported from the fg project.)
+	// pending revert timer for each button.
 	//
 	// Both exist to survive OVERLAPPING flashes. Snapshotting icon.className
 	// at call time is wrong: a second click inside the revert window snapshots
@@ -251,7 +251,7 @@
 	// two timers fire in order the LATER one wins — the button is left stuck
 	// on the checkmark for the rest of the page's life, and since every
 	// subsequent flash re-snapshots the corrupted value it can never heal.
-	// (Reproduced in fg 2026-09-09: double-click any copy button inside 1.2 s.)
+	// (Reproduced 2026-09-09: double-click any copy button inside 1.2 s.)
 	//
 	// WeakMaps rather than a data-* attribute so nothing leaks into the DOM
 	// and detached buttons stay collectable.
