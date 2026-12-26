@@ -62,7 +62,7 @@ There is one way to start a site: **clone, then detach.** A clone brings only wh
 - **Apache hardened** — .htaccess with HTTPS redirect, security headers, gzip, caching, and a staged HSTS block (commented out until HTTPS is verified)
 - **Build gates** — stylelint, JS syntax check, html-validate, a local reference checker and the minifier. Any failure stops the build, and with it `npm run deploy`
 - **Cache busting** — Automatic `?v=timestamp` on CSS/JS assets
-- **Cookie toast** — informational by default. `gaConsent: "required"` turns it into an opt-in (Accept / Decline) that gates Google Analytics
+- **Cookie toast** — informational by default; `cookieNotice: false` leaves it out on a site without analytics. `gaConsent: "required"` turns it into an opt-in (Accept / Decline) that gates Google Analytics
 - **Google Analytics** — Configurable via site.json (disabled by default)
 - **SFTP deploy** — `deploy.sh` (lftp `mirror --delete`) with target checks and a list of remote-only files it never touches
 - **Educational comments** — Every file explains what it does and why
@@ -192,6 +192,7 @@ The CSS linter runs *before* Eleventy, so a broken stylesheet fails fast: `style
 |-----|---------|---------|
 | `gaId` | `""` | Google Analytics measurement ID. `""` = off |
 | `gaConsent` | `"implied"` | Only matters when `gaId` is set. `"implied"`: GA loads at once and the cookie toast only informs. `"required"`: opt-in, GA loads only after Accept (Accept / Decline, no X); Decline after an earlier Accept switches GA off and deletes the `_ga` cookies. For Norwegian/EU visitors, `"required"` is the safe choice |
+| `cookieNotice` | `true` | The cookie toast. `false` = no toast, for a site without analytics (there it only says that there are no tracking cookies). With a `gaId` it always shows: visitors must be told about Google Analytics, and `gaConsent: "required"` needs its Accept button. A missing key counts as `true` |
 | `flatToggle` | `true` | The Flat mode button and its JS. `false` hides the button, leaves `flat-toggle.js` out of the bundle, and ignores a visitor's saved Flat choice. A missing key counts as `true` |
 | `bootswatchSwitcher` | `true` | Dev tool: the Bootswatch picker in the offcanvas menu (and its JS). Set to `false` on a derived site |
 | `demoPages` | `true` | Demo pages (today `/cheatsheet/`) and the nav.js items marked `demo: true`. `false` = the pages aren't built and the nav items are hidden. Set to `false` on a derived site |
@@ -275,7 +276,7 @@ Prefix the result with `sha384-`. Bootstrap and Bootswatch must stay on the same
 
 ### Cookie toast and legal page
 
-The toast's copy depends on `site.gaId` and `gaConsent` and says what the site really does: no cookies of its own, the theme choice saved in localStorage, files from public CDNs. Keep it (base.njk) in sync with `src/legal.njk`, whose Cookie Policy and "Third-party services" sections are generated from site.json (`gaId`, `gaConsent`, `flatToggle`, `bootswatchSwitcher`, `defaultBootswatchTheme`, `googleFontsUrl`) and from `bootswatch.noGoogleFonts` in `cdn.js` (jsDelivr, cdnjs, Google Fonts, GA, host logs). Any element with `data-dd-cookie-settings` re-opens the toast; with `gaConsent: "required"` the Cookie Policy shows one ("Change my cookie choice").
+The toast's copy depends on `site.gaId` and `gaConsent` and says what the site really does: no cookies of its own, the theme choice saved in localStorage, files from public CDNs. Keep it (base.njk) in sync with `src/legal.njk`, whose Cookie Policy and "Third-party services" sections are generated from site.json (`gaId`, `gaConsent`, `cookieNotice`, `flatToggle`, `bootswatchSwitcher`, `defaultBootswatchTheme`, `googleFontsUrl`) and from `bootswatch.noGoogleFonts` in `cdn.js` (jsDelivr, cdnjs, Google Fonts, GA, host logs). Any element with `data-dd-cookie-settings` re-opens the toast (if there is one: `cookieNotice: false` leaves it out); with `gaConsent: "required"` the Cookie Policy shows one ("Change my cookie choice").
 
 `legal.njk` ships with `legalPlaceholder: true`. While it is set, the page is noindex (and out of sitemap.xml and llms.txt; `robots` follows the switch through `eleventyComputed` in its front matter), a reminder box shows under `eleventy --watch` only, and the built page carries an HTML comment that `deploy.sh` and `deploy:batch` refuse to upload. Once the text is real (or the satire is kept on purpose), set it to `false`.
 

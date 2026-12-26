@@ -257,8 +257,11 @@
 		   `consentRequired` matches the toast in base.njk: in that mode GA
 		   only loads after Accept, and the [data-dd-cookie-settings] button
 		   below re-opens the toast (dfault.js), so the choice can be
-		   withdrawn as easily as it was given. #}
+		   withdrawn as easily as it was given.
+		   `showNotice` is the test base.njk uses to print the toast
+		   (site.json → cookieNotice). #}
 		{% set consentRequired = site.gaId and site.gaConsent == "required" %}
+		{% set showNotice = site.cookieNotice !== false or site.gaId %}
 		{% if consentRequired %}
 		<p>
 			We'd like to use Google Analytics to count visits and see which pages get read, but only if you say yes. Google
@@ -282,14 +285,14 @@
 		<p>
 			What the site does use is your browser's <em>local storage</em>: a small notepad that lives on your device, is
 			never sent to us, and holds nothing but your display settings. It remembers your colour theme (light, dark or
-			high contrast){% if site.flatToggle !== false %}, whether Flat mode is on{% endif %}{% if site.bootswatchSwitcher %},
-			which Bootstrap theme you picked if you played with the theme switcher{% endif %}, and
+			high contrast){% if site.flatToggle !== false %}{{ "," if site.bootswatchSwitcher or showNotice else " and" }} whether Flat mode is on{% endif %}{% if site.bootswatchSwitcher %}{{ "," if showNotice else " and" }}
+			which Bootstrap theme you picked if you played with the theme switcher{% endif %}{% if showNotice %}, and
 			{% if consentRequired %}your answer to the analytics question{% else %}that you closed the cookie notice so it stops
-			nagging you{% endif %}.
+			nagging you{% endif %}{% endif %}.
 		</p>
 		<p>
 			All browsers let you block or clear cookies and site data in their settings. If you do, the site still works
-			— it just forgets your theme and shows the notice again.
+			— it just forgets your theme{% if showNotice %} and shows the notice again{% endif %}.
 		</p>
 		{# Only in "required" mode: that's the one mode with a real choice to
 		   change (Accept / Decline). In the default "implied" mode GA (if
