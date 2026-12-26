@@ -53,7 +53,7 @@ There is one way to start a site: **clone, then detach.** A clone brings only wh
 - **26 Bootswatch themes** — a dev-tool switcher in a collapsible list in the offcanvas menu, generated from `cdn.js`. The saved theme is applied before first paint. Light, Dark and Auto work on every theme, like the toggle on bootswatch.com; on themes designed dark (cyborg, darkly, quartz, slate, solar, superhero, vapor) Light is the designed look and Dark the theme's alternative dark palette
 - **Theme picker** — Dark, Light, Auto (follows the OS) and 3 high-contrast modes, as toggle buttons with `aria-pressed`. The choice is saved in localStorage and applied before any CSS loads, so nothing flashes
 - **Flat mode** — square corners and no shadows, with its own focus ring (`flatToggle` switch)
-- **SEO** — title and description, canonical, Open Graph, X card, one JSON-LD `@graph` per page (Person, WebSite, the page node, BlogPosting, BreadcrumbList), sitemap.xml with git-based `<lastmod>`, robots.txt, security.txt, humans.txt
+- **SEO** — title and description, canonical, Open Graph, X card, one JSON-LD `@graph` per page (WebSite, the page node, BlogPosting, BreadcrumbList), sitemap.xml with git-based `<lastmod>`, robots.txt, security.txt, humans.txt
 - **AI crawlers and LLMs** — robots.txt AI policy (`aiPolicy`; all crawlers allowed by default, training included) and a generated `/llms.txt`
 - **Staging switch** — `noindexSite` keeps a whole site out of search engines
 - **Accessibility** — skip link, ARIA labels, semantic HTML, visible focus rings, high-contrast modes, print styles
@@ -155,8 +155,9 @@ The CSS linter runs *before* Eleventy, so a broken stylesheet fails fast: `style
 
 | Key | Default | Purpose |
 |-----|---------|---------|
-| `author` | Daniel Dahl | Who **built** the website, on every site, also when the site is about someone else (credit the subject in the page content). `name`, `url` (`https://danieldahl.com`), `id` (`https://danieldahl.com/#person`, the stable JSON-LD `@id` shared by every site) and `sameAs` (Daniel's site network). Used by `<meta name="author">`, humans.txt, llms.txt, the JSON-LD Person and `article:author` |
-| `publisher` | empty | Who **owns** the site, for JSON-LD. `id: ""` = the author is the publisher (no extra node). For a client or company: `type: "Organization"`, its own `id`, `name`, `url`, `logo` (square, at least 112x112) and `sameAs`. A `Person` publisher uses `image` instead (`logo` is only valid on an Organization) |
+| `author` | Daniel Dahl | Who **built** the website, on every site, also when the site is about someone else (credit the subject in the page content). `name`, `url` (`https://danieldahl.com`), `id` (`https://danieldahl.com/#person`, the stable JSON-LD `@id` shared by every site) and `sameAs` (Daniel's site network). Used by humans.txt and llms.txt, and in the pages themselves only with `showAuthor: true` |
+| `showAuthor` | `false` | `true` prints the author's name in every page: `<meta name="author">`, `article:author` and the JSON-LD Person. Off by default, because Telegram shows that name in link previews, where it looks like the title of the site. A missing key counts as `false`. Use `true` where the page is about the author (a CV): a `schemaType: ProfilePage` page needs it, or a `publisher`, because Google requires the `mainEntity` that points at one of them |
+| `publisher` | empty | Who **owns** the site, for JSON-LD. `id: ""` = no extra node: the author is the publisher with `showAuthor: true`, otherwise the JSON-LD names no publisher. For a client or company: `type: "Organization"`, its own `id`, `name`, `url`, `logo` (square, at least 112x112) and `sameAs`. A `Person` publisher uses `image` instead (`logo` is only valid on an Organization) |
 | `footer` | placeholders | `copyrightName` / `copyrightUrl` (still `"Your Name"` / `"https://yoursite.com"`), `startYear`, and `links`: the network links, any number, shown in pairs on mobile. A link whose host matches `site.url` renders as plain text, so a hub site never links to itself |
 
 **Search engines and AI**
@@ -228,7 +229,7 @@ Don't forget to add the page to `src/_data/nav.js` for navigation.
 Optional front matter, documented at the top of the file that reads it:
 
 - **Layout** (`src/_includes/base.njk`): `bodyClass` (default `d-flex flex-column`; a page's value replaces the default, so keep those two classes if the footer should still sit at the bottom of short pages), `mainClass` (default none), `containerClass` (default `container`), `cover: true` (content centred vertically between navbar and footer, used by the home page; good for splash pages like 404/403), `extraCss`, `extraScripts`, `gallery: true` (load PhotoSwipe).
-- **Meta and structured data** (`src/_includes/head-meta.njk`): `title`, `description`, `robots`, `locale`, `ogImage` + `ogImageAlt` / `ogImageWidth` / `ogImageHeight` / `ogImageType`, `ogType: article` (blog post; set `date:` too), `schemaType` (e.g. `ProfilePage`), `lastmod` (a quoted date), `jsonLd` (extra schema.org nodes), `breadcrumbSchema: false`.
+- **Meta and structured data** (`src/_includes/head-meta.njk`): `title`, `description`, `ogTitle` (title for shares only), `robots`, `locale`, `ogImage` + `ogImageAlt` / `ogImageWidth` / `ogImageHeight` / `ogImageType`, `ogType: article` (blog post; set `date:` too), `schemaType` (e.g. `ProfilePage`), `lastmod` (a quoted date), `jsonLd` (extra schema.org nodes), `breadcrumbSchema: false`.
 - **llms.txt:** `llms: false` leaves the page out.
 
 Inner pages get the title `Page | Site`; the home page gets `Site – Description`. Pages two levels deep (`/section/page/`) can show a breadcrumb trail: put `{% include "breadcrumb.njk" %}` in the page. Only a page that shows the trail also gets a BreadcrumbList node in its JSON-LD (Google: no markup for content that isn't visible); `breadcrumbSchema: false` leaves the node out anyway.
