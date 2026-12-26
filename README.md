@@ -2,6 +2,15 @@
 
 A production-ready static site boilerplate built with [Eleventy 3](https://www.11ty.dev/) and [Bootstrap 5.3](https://getbootstrap.com/). Designed for 5-10 page websites with dark mode, theme switching, SEO, accessibility, and Apache hosting out of the box. Every file explains what it does and why, so the boilerplate doubles as an Eleventy learning project.
 
+## Which boilerplate?
+
+| Use | For |
+|---|---|
+| **dfault-boilerplate** (this one) | Ordinary pages that should be up quickly: Bootstrap 5, menu, cards, forms, a ready-made look |
+| [dfault-bare](https://github.com/dahlskebank/dfault-bare) | A site with its own design. No Bootstrap and almost no CSS, so there is nothing to strip out first |
+
+The scripts, the deploy files, most of the config and `scrollbar.css` are the same files in both, and this project owns them: see [Shared files](#shared-files).
+
 ## Quick start
 
 ```bash
@@ -102,9 +111,24 @@ Run `npm run build` before a deploy, or whenever you want every check at once. I
 | `npm run lint:js` | `node --check` on every `.js`/`.mjs` in `src/assets/js/` (`scripts/check-js.js`) |
 | `npm run validate` | html-validate on `_site/**/*.html` (no rebuild, no minify) |
 | `npm run check:refs` | Local reference checker on `_site/` (`scripts/check-refs.js`; optional folder argument) |
+| `npm run compare` | In a site made from this boilerplate, or in dfault-bare: which shared files differ from this project ([Shared files](#shared-files)) |
 | `npm run deploy` | `npm run build`, then `./deploy.sh _site` ([Deployment](#deployment)) |
 | `npm run deploy:batch` | Additive sftp batch for shells without a terminal (`scripts/deploy-batch.mjs`) |
 | `npm run bump:patch` / `bump:minor` / `bump:major` | Bumps site.json `version` (shown in the footer) and keeps package.json and package-lock.json in step |
+
+## Shared files
+
+[dfault-bare](https://github.com/dahlskebank/dfault-bare) uses the same scripts, deploy files, config files, `robots.txt` and other text templates, and `scrollbar.css`. The list is at the top of `scripts/compare-shared.mjs`. **They are owned here:**
+
+| A fix in | Do this |
+|---|---|
+| A shared file | Make it here, copy the file to dfault-bare, run `npm run compare` there |
+| `src/htaccess.njk` or `eleventy.config.js` | Make it where you found it, then check whether the other boilerplate has the same lines |
+| Anything else | Make it only in the boilerplate it belongs to |
+
+Comments in a shared file must be true in both projects: "in a site with a JS bundle …", not "the bundle …".
+
+`npm run compare` looks for this project in the folder `../__boilerplate`; for another place, `node scripts/compare-shared.mjs path/to/it`. It changes nothing. In a site, a difference can also be a change made on purpose.
 
 ## Build pipeline
 

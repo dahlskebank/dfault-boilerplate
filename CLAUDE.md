@@ -11,6 +11,9 @@ repo (README.md → "Starting a new site"). Fixes made in a derived site are por
   server paths, credentials or client data.
 - Local: Laragon serves `_site/` at `https://bp.test`. The boilerplate itself is never deployed.
 - Features, every `site.json` switch, front matter, project layout: README.md. Deploy: docs/deploy.md.
+- **This project owns the files it shares with dfault-bare** (`../__boilerplate-bare`, the boilerplate without Bootstrap; the
+  list is in `scripts/compare-shared.mjs`). Changed one? Copy it there and run `npm run compare` there. Their comments must be
+  true in both. `src/htaccess.njk` and `eleventy.config.js` are half shared: after a fix, check the other project for the same lines.
 
 ## Commands
 
