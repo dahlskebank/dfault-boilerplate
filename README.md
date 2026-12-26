@@ -34,7 +34,7 @@ There is one way to start a site: **clone, then detach.** A clone brings only wh
 3. **Rename the package.** In `package.json`, set `"name"` (e.g. `"mysite-no"`), `"description"` (it still describes the boilerplate) and `"version": "0.1.0"`. Then run `npm install`, which also writes the new name and version into `package-lock.json`.
 4. **Fill in `src/_data/site.json`** (all keys: [site.json reference](#sitejson-reference)):
    - `version` → `"v0.1.0"`.
-   - The placeholders: `name`, `url` (no trailing slash), `description`, `lang` / `locale`, `security.contact`, `footer.copyrightName` / `copyrightUrl`, `footer.startYear` (a placeholder year), `ogImage` / `ogImageAlt` (they still describe the boilerplate's picture: see [Favicons and share image](#favicons-and-share-image)), and `publisher` for a client or company site. `security.preferredLanguages` defaults to `"en, no"`: put your site's main language first when it isn't English. Every build prints a `[site.json] Placeholder/stale values` warning while `name`, `url`, `description`, `security.contact` or the footer copyright still hold template values (`lang`, `ogImage` and `publisher` aren't checked), and `deploy.sh` refuses to deploy while `url` is still `example.com`.
+   - The placeholders: `name`, `url` (no trailing slash), `description`, `lang` / `locale` (the interface text is separate: see [Site in another language](#site-in-another-language)), `security.contact`, `footer.copyrightName` / `copyrightUrl`, `footer.startYear` (a placeholder year), `ogImage` / `ogImageAlt` (they still describe the boilerplate's picture: see [Favicons and share image](#favicons-and-share-image)), and `publisher` for a client or company site. `security.preferredLanguages` defaults to `"en, no"`: put your site's main language first when it isn't English. Every build prints a `[site.json] Placeholder/stale values` warning while `name`, `url`, `description`, `security.contact` or the footer copyright still hold template values (`lang`, `ogImage` and `publisher` aren't checked), and `deploy.sh` refuses to deploy while `url` is still `example.com`.
    - **Keep `description` short.** The home page has no `title`, so its `<title>` is `name – description` (`head-meta.njk`), and html-validate's `long-title` rule fails the build above 70 characters. Name + ` – ` + description must fit, which a full sentence usually doesn't. Either shorten `description`, or give `src/index.njk` its own `title:` in front matter (the home page then reads `title | name`).
    - `demoPages` and `bootswatchSwitcher` → `false`. Do it now, or at the latest before launch if you still want the switcher while you choose a theme.
 5. **New Peacock colour:** change `"peacock.color"` in `.vscode/settings.json` (or run *Peacock: Change to a Favorite Color*), so the window no longer looks like the template.
@@ -199,13 +199,44 @@ The CSS linter runs *before* Eleventy, so a broken stylesheet fails fast: `style
 
 ### Removing the demo pages
 
-`demoPages: false` only affects `/cheatsheet/`: `cheatsheet.njk` sets its `permalink` to `false` (so it isn't built) and its `nav.js` entry is marked `demo: true`. `about.njk` and `showcase.njk` are ordinary pages: they are always built, always in the nav and in sitemap.xml / llms.txt, and the home page links to both. To remove them from a derived site:
+`demoPages: false` only affects `/cheatsheet/`: `cheatsheet.njk` sets its `permalink` to `false` (so it isn't built) and its `nav.js` entry is marked `demo: true`. `about.njk` and `showcase.njk` are ordinary pages: they are always built, always in the nav and in sitemap.xml / llms.txt, and the home page links to both.
+
+**Switch them off** (reversible, the files stay):
+
+1. Add `permalink: false` to the front matter of `src/about.njk` and `src/showcase.njk`. Eleventy then doesn't write the page, and it drops out of sitemap.xml and llms.txt.
+2. In `src/_data/nav.js`, add `demo: true` to their two entries, and set `demoPages: false` in site.json.
+3. In `src/index.njk`, put the `<p>` with the "Learn More" / "View Showcase" buttons inside a Nunjucks comment: `{# … #}`.
+
+If you forget step 2 or 3, `check:refs` stops the build and names the dead links.
+
+**Or remove them for good:**
 
 1. Delete `src/about.njk`, `src/showcase.njk` and `src/cheatsheet.njk` (and what only they use: `src/assets/js/cheatsheet.js`, and the showcase picture `src/assets/img/dfault-boilerplate-v1.jpg`).
 2. Remove their entries from `items` in `src/_data/nav.js`. An empty list works.
 3. Remove the "Learn More" / "View Showcase" buttons in `src/index.njk`, together with the `<p>` around them (left behind, it is an empty paragraph with a margin).
 
 Nothing else refers to these pages: the sitemap, llms.txt and the checks are generated from whatever pages exist, and a build without them passes html-validate and `check:refs`.
+
+**If the site is already online,** the old pages must also go from the server. `npm run deploy` does that (it mirrors `_site/` and deletes the rest). `npm run deploy:batch` never deletes anything, so after that one, delete the `about/`, `showcase/` and `cheatsheet/` folders on the server by hand, or they stay online.
+
+### Site in another language
+
+`lang` and `locale` in site.json only change `<html lang>` and the metadata. The interface text is English and written straight into the templates. For a site in another language, translate it here:
+
+| File | Text |
+|------|------|
+| `src/_includes/base.njk` | "Skip to main content"; the cookie notice: its text, "Details", "Accept", "Decline", and the X button's `aria-label="Close"` |
+| `src/_includes/footer.njk` | "Privacy Policy", "Cookie Policy", "Terms of Service", "Legal Notice", "Copyright", "All rights reserved." |
+| `src/_includes/navbar.njk` | `aria-label` "Main" and "Toggle menu"; "(opens in a new tab)"; "All …" in dropdowns (or set `indexLabel` in nav.js) |
+| `src/_includes/offcanvas-menu.njk` | "Home"; `aria-label` "Site menu" and "Close"; "(opens in a new tab)"; "All …" |
+| `src/_includes/theme-toggle.njk`, `theme-toggle-offcanvas.njk`, `flat-toggle-offcanvas.njk` | `aria-label="Change theme"`; "Theme"; "Flat Mode" and "Flat mode" |
+| `src/_includes/breadcrumb.njk` | `aria-label="breadcrumb"` |
+| `src/_data/themes.js`, `src/_data/nav.js` | The theme names and the menu items (`label`) |
+| `src/assets/js/dd-copy.js` | "Copied!", "Copy failed", "Nothing to copy" |
+| `src/assets/js/dfault.js` | PhotoSwipe's button names, only with a gallery: add `closeTitle`, `zoomTitle`, `arrowPrevTitle` and `arrowNextTitle` to the `ddLightbox({ … })` call |
+| `src/403.njk`, `src/404.njk`, `src/legal.njk` | The whole page |
+
+The `aria-label` and "(opens in a new tab)" texts are invisible, but screen readers read them out, so an untranslated one is an English word in the middle of a Norwegian page. The Bootswatch picker isn't on the list: it is a dev tool.
 
 ### Navigation
 
