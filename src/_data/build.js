@@ -7,6 +7,7 @@
 //
 //   build.time             "2026-10-25T09:12:00.000Z"  (when this build ran)
 //   build.cacheBust        1792919520000               (the same moment, as a number)
+//   build.year             2026                        (this year, a number: footer.njk)
 //   build.securityExpires  build.time + 1 year         (security.txt Expires)
 //
 // cacheBust is appended to local CSS/JS URLs as ?v=… (head-assets.njk,
@@ -27,6 +28,7 @@ module.exports = function () {
 	return {
 		time: now.toISOString(),
 		cacheBust: now.getTime(),
+		year: now.getFullYear(),
 		securityExpires: securityExpires.toISOString(),
 	};
 };
