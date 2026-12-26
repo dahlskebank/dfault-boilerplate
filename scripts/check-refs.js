@@ -23,6 +23,13 @@
  *                   Sitemap:, security.txt Canonical:, llms.txt links)
  *    .htaccess      ErrorDocument targets
  *
+ *  A link to an #anchor is checked too: href="/legal/#cookie-policy"
+ *  needs an element with id="cookie-policy" on that page. Otherwise the
+ *  browser just opens the page at the top, and nobody notices. (The footer
+ *  and the cookie notice link to three such ids on the legal page, which
+ *  every real site rewrites.) Only href counts: the "#website" at the end
+ *  of a JSON-LD "@id" is a name, not a link.
+ *
  *  "Local" = root-relative (/about/), relative (../img/x.png) or a full
  *  URL that starts with site.url. Other domains (CDNs, the footer's
  *  network links) are not checked. A URL ending in / must have an
@@ -45,7 +52,9 @@ const OUT_DIR = process.argv[2] ? path.resolve(process.argv[2]) : path.join(__di
 
 // Paths that exist on the server but are NOT produced by the build (for
 // example a folder you upload by hand and exclude from deploy.sh's mirror).
-// Prefix match against the URL path. Empty in the boilerplate.
+// Prefix match against the URL path, plus the #anchor if there is one, so
+// "/tool/#result" skips one id that JavaScript adds in the browser.
+// Empty in the boilerplate.
 const IGNORE_PREFIXES = [
 	// "/downloads/",
 ];
@@ -72,8 +81,11 @@ const trimUrl = (u) => u.replace(/[.,;:!?]+$/, "");
 
 // missing: url path -> Set of files that reference it
 const missing = new Map();
+// "page#id" -> Set of files that link to it, where the page has no such id
+const deadAnchors = new Map();
 const problems = [];
 let checked = 0;
+let checkedAnchors = 0;
 
 function walk(dir) {
 	let results = [];
@@ -113,28 +125,74 @@ function existsExact(p) {
 	return true;
 }
 
-// Does this URL path exist in the build output? /about/ -> about/index.html
+// "%C3%A5" -> "å". Text that isn't valid percent-encoding is returned as it is.
+function decode(text) {
+	try {
+		return decodeURIComponent(text);
+	} catch {
+		return text;
+	}
+}
+
+// The file a URL path is served from: /about/ -> _site/about/index.html
+function fileOf(urlPath) {
+	const p = path.join(OUT_DIR, decode(urlPath));
+	return fs.existsSync(p) && fs.statSync(p).isDirectory() ? path.join(p, "index.html") : p;
+}
+
+// Does this URL path exist in the build output?
 // Returns true, or the reason it doesn't resolve.
 function existsInBuild(urlPath) {
-	let decoded;
-	try {
-		decoded = decodeURIComponent(urlPath);
-	} catch {
-		decoded = urlPath;
-	}
-	let p = path.join(OUT_DIR, decoded);
-	if (fs.existsSync(p) && fs.statSync(p).isDirectory()) p = path.join(p, "index.html");
+	const p = fileOf(urlPath);
 	if (existsExact(p)) return true;
 	return fs.existsSync(p) ? "wrong upper/lower case — works on Windows, 404 on the Linux host" : "missing";
 }
 
+const stripComments = (html) => html.replace(/<!--[\s\S]*?-->/g, "");
+// Keeps the <script …> tag itself (its src= is a real reference), drops its code.
+const stripScriptCode = (html) => html.replace(/(<script\b[^>]*>)[\s\S]*?(<\/script>)/gi, "$1$2");
+
+// Every id on a built page (and the old <a name="…">), read once per page.
+const pageIds = new Map();
+function idsOf(file) {
+	if (!pageIds.has(file)) {
+		const html = stripScriptCode(stripComments(fs.readFileSync(file, "utf8")));
+		const ids = new Set();
+		// The value is in double quotes, in single quotes, or unquoted: one of the three groups is set.
+		for (const m of html.matchAll(/(?:\sid|<a\b[^>]*\sname)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)) {
+			ids.add((m[1] ?? m[2] ?? m[3]).replace(/&amp;/g, "&"));
+		}
+		pageIds.set(file, ids);
+	}
+	return pageIds.get(file);
+}
+
+// Does the page behind this link have the #anchor? "#" and "#top" always
+// work (top of the page), and ":~:text=…" is a text search, not an id.
+function checkAnchor(url, file) {
+	const id = decode(url.hash.slice(1).split(":~:")[0]);
+	if (!id || id.toLowerCase() === "top") return;
+	const target = fileOf(url.pathname);
+	if (path.extname(target).toLowerCase() !== ".html") return;
+	checkedAnchors++;
+	if (!idsOf(target).has(id)) addTo(deadAnchors, `${url.pathname}#${id}`, file);
+}
+
+// Remember that `file` holds this broken reference.
+function addTo(map, key, file) {
+	if (!map.has(key)) map.set(key, new Set());
+	map.get(key).add(path.relative(OUT_DIR, file).split(path.sep).join("/"));
+}
+
 // Check one reference found in `file`. Relative refs resolve against the
-// file's own URL, exactly as a browser would.
-function check(ref, file) {
+// file's own URL, exactly as a browser would. isLink = it comes from an
+// href, so its #anchor is checked as well.
+function check(ref, file, isLink = false) {
 	if (!ref) return;
 	ref = ref.trim().replace(/&amp;/g, "&");
-	// Not a file reference: fragments, other schemes, unrendered template code.
-	if (!ref || ref.startsWith("#") || /^(mailto|tel|data|javascript|blob|about|sms):/i.test(ref)) return;
+	// Not a file reference: other schemes, unrendered template code, and a
+	// bare #fragment outside an href (url(#filter) in CSS).
+	if (!ref || (ref.startsWith("#") && !isLink) || /^(mailto|tel|data|javascript|blob|about|sms):/i.test(ref)) return;
 	if (/\{\{|\{%|\$\{/.test(ref)) return;
 	let url;
 	try {
@@ -143,13 +201,14 @@ function check(ref, file) {
 		return;
 	}
 	if (url.origin !== siteOrigin) return; // another domain: not ours to check
-	if (IGNORE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) return;
+	if (IGNORE_PREFIXES.some((prefix) => (url.pathname + url.hash).startsWith(prefix))) return;
+	if (ref.startsWith("#")) return checkAnchor(url, file); // same page: the file is there
 	checked++;
 	const result = existsInBuild(url.pathname);
 	if (result !== true) {
-		const key = result === "missing" ? url.pathname : `${url.pathname}  (${result})`;
-		if (!missing.has(key)) missing.set(key, new Set());
-		missing.get(key).add(path.relative(OUT_DIR, file).split(path.sep).join("/"));
+		addTo(missing, result === "missing" ? url.pathname : `${url.pathname}  (${result})`, file);
+	} else if (isLink) {
+		checkAnchor(url, file);
 	}
 }
 
@@ -163,18 +222,17 @@ function checkCss(css, file) {
 
 function checkHtml(html, file) {
 	// Drop HTML comments, then pull JSON-LD out before blanking inline scripts.
-	html = html.replace(/<!--[\s\S]*?-->/g, "");
+	html = stripComments(html);
 	for (const m of html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
 		for (const u of m[1].matchAll(SITE_URL_RE)) check(trimUrl(u[0]), file);
 	}
-	// Keep the <script …> tag itself (its src= is a real reference), drop its code.
-	html = html.replace(/(<script\b[^>]*>)[\s\S]*?(<\/script>)/gi, "$1$2");
+	html = stripScriptCode(html);
 
 	for (const m of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) checkCss(m[1], file);
 	for (const m of html.matchAll(/\sstyle\s*=\s*(["'])([\s\S]*?)\1/gi)) checkCss(m[2], file);
 
 	// Attributes that always hold a URL.
-	for (const m of html.matchAll(/\s(?:href|src|poster)\s*=\s*(["'])([\s\S]*?)\1/gi)) check(m[2], file);
+	for (const m of html.matchAll(/\s(href|src|poster)\s*=\s*(["'])([\s\S]*?)\2/gi)) check(m[3], file, m[1].toLowerCase() === "href");
 	// srcset="a.jpg 1x, b.jpg 2x" -> check a.jpg and b.jpg
 	for (const m of html.matchAll(/\s(?:srcset|imagesrcset)\s*=\s*(["'])([\s\S]*?)\1/gi)) {
 		for (const candidate of m[2].split(",")) check(candidate.trim().split(/\s+/)[0], file);
@@ -220,16 +278,21 @@ for (const file of walk(OUT_DIR)) {
 	}
 }
 
-if (missing.size || problems.length) {
-	for (const p of problems) console.error(`check-refs: ${p}`);
-	if (missing.size) {
-		console.error(`check-refs: ${missing.size} local reference(s) point at files that are not in the build:`);
-		for (const [urlPath, files] of [...missing].sort()) {
-			const list = [...files].sort();
-			const shown = list.slice(0, 3).join(", ") + (list.length > 3 ? ` (+${list.length - 3} more)` : "");
-			console.error(`  ${urlPath}   <- ${shown}`);
-		}
+// "  /legal/#cookie-policy   <- index.html, about/index.html (+3 more)"
+function report(map, title) {
+	if (!map.size) return;
+	console.error(`check-refs: ${map.size} ${title}:`);
+	for (const [target, files] of [...map].sort()) {
+		const list = [...files].sort();
+		const shown = list.slice(0, 3).join(", ") + (list.length > 3 ? ` (+${list.length - 3} more)` : "");
+		console.error(`  ${target}   <- ${shown}`);
 	}
+}
+
+if (missing.size || deadAnchors.size || problems.length) {
+	for (const p of problems) console.error(`check-refs: ${p}`);
+	report(missing, "local reference(s) point at files that are not in the build");
+	report(deadAnchors, "#anchor link(s) point at an id that is not on the page");
 	process.exit(1);
 }
-console.log(`check-refs: all ${checked} local references resolve`);
+console.log(`check-refs: all ${checked} local references and ${checkedAnchors} #anchor links resolve`);

@@ -34,7 +34,7 @@ There is one way to start a site: **clone, then detach.** A clone brings only wh
 3. **Rename the package.** In `package.json`, set `"name"` (e.g. `"mysite-no"`), `"description"` (it still describes the boilerplate) and `"version": "0.1.0"`. Then run `npm install`, which also writes the new name and version into `package-lock.json`.
 4. **Fill in `src/_data/site.json`** (all keys: [site.json reference](#sitejson-reference)):
    - `version` → `"v0.1.0"`.
-   - The placeholders: `name`, `url` (no trailing slash), `description`, `lang` / `locale`, `security.contact`, `footer.copyrightName` / `copyrightUrl`, `footer.startYear` (a placeholder year), `ogImage` / `ogImageAlt` (they still describe the boilerplate's picture: see [Favicons and share image](#favicons-and-share-image)), and `publisher` for a client or company site. `security.preferredLanguages` defaults to `"en, no"`: put your site's main language first when it isn't English. Every build prints a `[site.json] Placeholder/stale values` warning while `name`, `url`, `description`, `security.contact` or the footer copyright still hold template values (`lang`, `ogImage` and `publisher` aren't checked), and `deploy.sh` refuses to deploy while `url` is still `example.com`.
+   - The placeholders: `name`, `url` (no trailing slash), `description`, `lang` / `locale` (the interface text is separate: see [Site in another language](#site-in-another-language)), `security.contact`, `footer.copyrightName` / `copyrightUrl`, `footer.startYear` (a placeholder year), `ogImage` / `ogImageAlt` (they still describe the boilerplate's picture: see [Favicons and share image](#favicons-and-share-image)), and `publisher` for a client or company site. `security.preferredLanguages` defaults to `"en, no"`: put your site's main language first when it isn't English. Every build prints a `[site.json] Placeholder/stale values` warning while `name`, `url`, `description`, `security.contact` or the footer copyright still hold template values (`lang`, `ogImage` and `publisher` aren't checked), and `deploy.sh` refuses to deploy while `url` is still `example.com`.
    - **Keep `description` short.** The home page has no `title`, so its `<title>` is `name – description` (`head-meta.njk`), and html-validate's `long-title` rule fails the build above 70 characters. Name + ` – ` + description must fit, which a full sentence usually doesn't. Either shorten `description`, or give `src/index.njk` its own `title:` in front matter (the home page then reads `title | name`).
    - `demoPages` and `bootswatchSwitcher` → `false`. Do it now, or at the latest before launch if you still want the switcher while you choose a theme.
 5. **New Peacock colour:** change `"peacock.color"` in `.vscode/settings.json` (or run *Peacock: Change to a Favorite Color*), so the window no longer looks like the template.
@@ -62,7 +62,7 @@ There is one way to start a site: **clone, then detach.** A clone brings only wh
 - **Apache hardened** — .htaccess with HTTPS redirect, security headers, gzip, caching, and a staged HSTS block (commented out until HTTPS is verified)
 - **Build gates** — stylelint, JS syntax check, html-validate, a local reference checker and the minifier. Any failure stops the build, and with it `npm run deploy`
 - **Cache busting** — Automatic `?v=timestamp` on CSS/JS assets
-- **Cookie toast** — informational by default. `gaConsent: "required"` turns it into an opt-in (Accept / Decline) that gates Google Analytics
+- **Cookie toast** — informational by default; `cookieNotice: false` leaves it out on a site without analytics. `gaConsent: "required"` turns it into an opt-in (Accept / Decline) that gates Google Analytics
 - **Google Analytics** — Configurable via site.json (disabled by default)
 - **SFTP deploy** — `deploy.sh` (lftp `mirror --delete`) with target checks and a list of remote-only files it never touches
 - **Educational comments** — Every file explains what it does and why
@@ -114,12 +114,12 @@ Run `npm run build` before a deploy, or whenever you want every check at once. I
 - a CSS parse error (stylelint);
 - a JS syntax error, first per file (`lint:js`), then in the finished `bundle.js`, which Eleventy parses with Node's `vm` module (`--watch` only logs that one);
 - an html-validate error;
-- a local file that is missing or has the wrong upper/lower case (`check:refs`);
+- a local file that is missing or has the wrong upper/lower case, or a link to an `#anchor` that isn't on the page (`check:refs`);
 - a minify failure (the error names the file, line and column).
 
 **Placeholder warning:** every build prints a warn-only `[site.json] Placeholder/stale values` list (template `url`, `name`, `description`, "Your Name", `example.com` / `yoursite.com` in `security.contact`, `author.url` or `footer.copyrightUrl`, a trailing slash on `url`, a `security.expires` date that has passed or is close). In the boilerplate itself these are expected; on a real site, clear them.
 
-**Reference checker** (`scripts/check-refs.js`): every local `href`, `src`, `srcset` and `poster`, every URL on `site.url` (canonical, og:image, JSON-LD, sitemap, robots.txt, security.txt, llms.txt), CSS `url()` and `@import`, the webmanifest icons and the `.htaccess` ErrorDocument targets must point at a file in `_site/` with exactly the same upper/lower case. Windows doesn't care about case; the Linux web host does. The webmanifest must also be valid JSON. Paths that exist only on the server go in `IGNORE_PREFIXES` at the top of the script.
+**Reference checker** (`scripts/check-refs.js`): every local `href`, `src`, `srcset` and `poster`, every URL on `site.url` (canonical, og:image, JSON-LD, sitemap, robots.txt, security.txt, llms.txt), CSS `url()` and `@import`, the webmanifest icons and the `.htaccess` ErrorDocument targets must point at a file in `_site/` with exactly the same upper/lower case. Windows doesn't care about case; the Linux web host does. The webmanifest must also be valid JSON. A link with an `#anchor` needs that `id` on the page it points to, on the same page or another one. When you rewrite `src/legal.njk`, keep the ids `privacy-policy`, `cookie-policy` and `terms-of-service` (the footer and the cookie notice link to them), or change those links too. Paths that exist only on the server, and ids that JavaScript adds in the browser, go in `IGNORE_PREFIXES` at the top of the script.
 
 The minifier walks `_site/assets/`, compresses `.css` with clean-css and `.js` / `.mjs` with terser, skipping files already named `.min.*`. A file with `import`/`export` or top-level `await` is retried in terser's ES-module mode.
 
@@ -192,19 +192,51 @@ The CSS linter runs *before* Eleventy, so a broken stylesheet fails fast: `style
 |-----|---------|---------|
 | `gaId` | `""` | Google Analytics measurement ID. `""` = off |
 | `gaConsent` | `"implied"` | Only matters when `gaId` is set. `"implied"`: GA loads at once and the cookie toast only informs. `"required"`: opt-in, GA loads only after Accept (Accept / Decline, no X); Decline after an earlier Accept switches GA off and deletes the `_ga` cookies. For Norwegian/EU visitors, `"required"` is the safe choice |
+| `cookieNotice` | `true` | The cookie toast. `false` = no toast, for a site without analytics (there it only says that there are no tracking cookies). With a `gaId` it always shows: visitors must be told about Google Analytics, and `gaConsent: "required"` needs its Accept button. A missing key counts as `true` |
 | `flatToggle` | `true` | The Flat mode button and its JS. `false` hides the button, leaves `flat-toggle.js` out of the bundle, and ignores a visitor's saved Flat choice. A missing key counts as `true` |
 | `bootswatchSwitcher` | `true` | Dev tool: the Bootswatch picker in the offcanvas menu (and its JS). Set to `false` on a derived site |
 | `demoPages` | `true` | Demo pages (today `/cheatsheet/`) and the nav.js items marked `demo: true`. `false` = the pages aren't built and the nav items are hidden. Set to `false` on a derived site |
 
 ### Removing the demo pages
 
-`demoPages: false` only affects `/cheatsheet/`: `cheatsheet.njk` sets its `permalink` to `false` (so it isn't built) and its `nav.js` entry is marked `demo: true`. `about.njk` and `showcase.njk` are ordinary pages: they are always built, always in the nav and in sitemap.xml / llms.txt, and the home page links to both. To remove them from a derived site:
+`demoPages: false` only affects `/cheatsheet/`: `cheatsheet.njk` sets its `permalink` to `false` (so it isn't built) and its `nav.js` entry is marked `demo: true`. `about.njk` and `showcase.njk` are ordinary pages: they are always built, always in the nav and in sitemap.xml / llms.txt, and the home page links to both.
+
+**Switch them off** (reversible, the files stay):
+
+1. Add `permalink: false` to the front matter of `src/about.njk` and `src/showcase.njk`. Eleventy then doesn't write the page, and it drops out of sitemap.xml and llms.txt.
+2. In `src/_data/nav.js`, add `demo: true` to their two entries, and set `demoPages: false` in site.json.
+3. In `src/index.njk`, put the `<p>` with the "Learn More" / "View Showcase" buttons inside a Nunjucks comment: `{# … #}`.
+
+If you forget step 2 or 3, `check:refs` stops the build and names the dead links.
+
+**Or remove them for good:**
 
 1. Delete `src/about.njk`, `src/showcase.njk` and `src/cheatsheet.njk` (and what only they use: `src/assets/js/cheatsheet.js`, and the showcase picture `src/assets/img/dfault-boilerplate-v1.jpg`).
 2. Remove their entries from `items` in `src/_data/nav.js`. An empty list works.
 3. Remove the "Learn More" / "View Showcase" buttons in `src/index.njk`, together with the `<p>` around them (left behind, it is an empty paragraph with a margin).
 
 Nothing else refers to these pages: the sitemap, llms.txt and the checks are generated from whatever pages exist, and a build without them passes html-validate and `check:refs`.
+
+**If the site is already online,** the old pages must also go from the server. `npm run deploy` does that (it mirrors `_site/` and deletes the rest). `npm run deploy:batch` never deletes anything, so after that one, delete the `about/`, `showcase/` and `cheatsheet/` folders on the server by hand, or they stay online.
+
+### Site in another language
+
+`lang` and `locale` in site.json only change `<html lang>` and the metadata. The interface text is English and written straight into the templates. For a site in another language, translate it here:
+
+| File | Text |
+|------|------|
+| `src/_includes/base.njk` | "Skip to main content"; the cookie notice: its text, "Details", "Accept", "Decline", and the X button's `aria-label="Close"` |
+| `src/_includes/footer.njk` | "Privacy Policy", "Cookie Policy", "Terms of Service", "Legal Notice", "Copyright", "All rights reserved." |
+| `src/_includes/navbar.njk` | `aria-label` "Main" and "Toggle menu"; "(opens in a new tab)"; "All …" in dropdowns (or set `indexLabel` in nav.js) |
+| `src/_includes/offcanvas-menu.njk` | "Home"; `aria-label` "Site menu" and "Close"; "(opens in a new tab)"; "All …" |
+| `src/_includes/theme-toggle.njk`, `theme-toggle-offcanvas.njk`, `flat-toggle-offcanvas.njk` | `aria-label="Change theme"`; "Theme"; "Flat Mode" and "Flat mode" |
+| `src/_includes/breadcrumb.njk` | `aria-label="breadcrumb"` |
+| `src/_data/themes.js`, `src/_data/nav.js` | The theme names and the menu items (`label`) |
+| `src/assets/js/dd-copy.js` | "Copied!", "Copy failed", "Nothing to copy" |
+| `src/assets/js/dfault.js` | PhotoSwipe's button names, only with a gallery: add `closeTitle`, `zoomTitle`, `arrowPrevTitle` and `arrowNextTitle` to the `ddLightbox({ … })` call |
+| `src/403.njk`, `src/404.njk`, `src/legal.njk` | The whole page |
+
+The `aria-label` and "(opens in a new tab)" texts are invisible, but screen readers read them out, so an untranslated one is an English word in the middle of a Norwegian page. The Bootswatch picker isn't on the list: it is a dev tool.
 
 ### Navigation
 
@@ -275,7 +307,7 @@ Prefix the result with `sha384-`. Bootstrap and Bootswatch must stay on the same
 
 ### Cookie toast and legal page
 
-The toast's copy depends on `site.gaId` and `gaConsent` and says what the site really does: no cookies of its own, the theme choice saved in localStorage, files from public CDNs. Keep it (base.njk) in sync with `src/legal.njk`, whose Cookie Policy and "Third-party services" sections are generated from site.json (`gaId`, `gaConsent`, `flatToggle`, `bootswatchSwitcher`, `defaultBootswatchTheme`, `googleFontsUrl`) and from `bootswatch.noGoogleFonts` in `cdn.js` (jsDelivr, cdnjs, Google Fonts, GA, host logs). Any element with `data-dd-cookie-settings` re-opens the toast; with `gaConsent: "required"` the Cookie Policy shows one ("Change my cookie choice").
+The toast's copy depends on `site.gaId` and `gaConsent` and says what the site really does: no cookies of its own, the theme choice saved in localStorage, files from public CDNs. Keep it (base.njk) in sync with `src/legal.njk`, whose Cookie Policy and "Third-party services" sections are generated from site.json (`gaId`, `gaConsent`, `cookieNotice`, `flatToggle`, `bootswatchSwitcher`, `defaultBootswatchTheme`, `googleFontsUrl`) and from `bootswatch.noGoogleFonts` in `cdn.js` (jsDelivr, cdnjs, Google Fonts, GA, host logs). Any element with `data-dd-cookie-settings` re-opens the toast (if there is one: `cookieNotice: false` leaves it out); with `gaConsent: "required"` the Cookie Policy shows one ("Change my cookie choice").
 
 `legal.njk` ships with `legalPlaceholder: true`. While it is set, the page is noindex (and out of sitemap.xml and llms.txt; `robots` follows the switch through `eleventyComputed` in its front matter), a reminder box shows under `eleventy --watch` only, and the built page carries an HTML comment that `deploy.sh` and `deploy:batch` refuse to upload. Once the text is real (or the satire is kept on purpose), set it to `false`.
 

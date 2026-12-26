@@ -131,6 +131,9 @@
 	],
 	"gaConsent": "implied",
 
+	"_comment_cookieNotice": "The cookie toast at the bottom of the page. false = no toast, for a site that has nothing to ask or tell (without gaId it only says there are no tracking cookies). With a gaId it ALWAYS shows, whatever this says: visitors must be told about Google Analytics, and with gaConsent \"required\" the toast is where they accept it. A site.json without the key counts as true.",
+	"cookieNotice": true,
+
 	"_comment_bootswatch": "Default Bootswatch theme loaded on first visit (all visitors). 'default' = plain Bootstrap. Theme names, CDN URLs and SRI hashes live in src/_data/cdn.js.",
 	"defaultBootswatchTheme": "default",
 

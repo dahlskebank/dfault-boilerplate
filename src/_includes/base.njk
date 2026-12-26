@@ -265,6 +265,13 @@
 		 dfault.js shows #dd-cookie-toast once and remembers the dismissal
 		 in localStorage. Keep the id: the JS hooks onto it.
 
+		 - ON/OFF: site.json → cookieNotice: false leaves the whole toast
+		   out, and dfault.js then does nothing. With a gaId it's printed
+		   anyway: visitors must be told about Google Analytics, and in
+		   "required" mode GA could never load without the Accept button.
+		   `!== false` (not just `if site.cookieNotice`) so an older
+		   site.json without the key keeps its toast. legal.njk has the
+		   same test, so its text only mentions a notice that exists.
 		 - .toast-container is Bootstrap's own wrapper (z-index token 1090),
 		   replacing the old hand-rolled style="z-index:1055".
 		 - The live region (role="status" aria-live="polite") sits on that
@@ -287,6 +294,7 @@
 		   data-dd-consent="required" tells dfault.js which mode it is;
 		   data-dd-consent-choice is what the button stores. Both buttons
 		   also carry data-bs-dismiss="toast", so Bootstrap hides the toast. #}
+	{% if site.cookieNotice !== false or site.gaId %}
 	{% set consentRequired = site.gaId and site.gaConsent == "required" %}
 	<div class="toast-container position-fixed bottom-0 start-50 translate-middle-x p-3" role="status" aria-live="polite" aria-atomic="true">
 		<div id="dd-cookie-toast" class="toast align-items-center text-center shadow-sm" data-bs-autohide="false"{% if consentRequired %} data-dd-consent="required"{% endif %}>
@@ -309,6 +317,7 @@
 			</div>
 		</div>
 	</div>
+	{% endif %}
 
 	{# --- HC SVG duotone filter (referenced by high-contrast.css for .high-contrast-custom) --- #}
 	{% include "hc-svg-filters.njk" %}
