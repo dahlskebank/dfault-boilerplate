@@ -197,9 +197,9 @@ The CSS linter runs *before* Eleventy, so a broken stylesheet fails fast: `style
 
 `demoPages: false` only affects `/cheatsheet/`: `cheatsheet.njk` sets its `permalink` to `false` (so it isn't built) and its `nav.js` entry is marked `demo: true`. `about.njk` and `showcase.njk` are ordinary pages: they are always built, always in the nav and in sitemap.xml / llms.txt, and the home page links to both. To remove them from a derived site:
 
-1. Delete `src/about.njk`, `src/showcase.njk` and `src/cheatsheet.njk` (and `src/assets/js/cheatsheet.js`, which only the cheatsheet loads).
+1. Delete `src/about.njk`, `src/showcase.njk` and `src/cheatsheet.njk` (and what only they use: `src/assets/js/cheatsheet.js`, and the showcase picture `src/assets/img/dfault-boilerplate-v1.jpg`).
 2. Remove their entries from `items` in `src/_data/nav.js`. An empty list works.
-3. Remove the "Learn More" / "View Showcase" buttons in `src/index.njk`.
+3. Remove the "Learn More" / "View Showcase" buttons in `src/index.njk`, together with the `<p>` around them (left behind, it is an empty paragraph with a margin).
 
 Nothing else refers to these pages: the sitemap, llms.txt and the checks are generated from whatever pages exist, and a build without them passes html-validate and `check:refs`.
 
@@ -388,9 +388,15 @@ The boilerplate doesn't ship code for this — most static sites don't need it. 
 
 ## Server-side code (PHP, Python)
 
-The boilerplate is static, but a site can carry server-side code along. Eleventy only builds files in formats it knows (`.njk`, `.md`, `.html` …), so `.php` and `.py` files in `src/` are ignored until you pass them through. Keep the code in an underscore folder (`src/_php/`, `src/_py/`) and copy it in `eleventy.config.js`:
+The boilerplate is static, but a site can carry server-side code along. Eleventy only builds files in formats it knows (`.njk`, `.md`, `.html` …), so `.php` and `.py` files in `src/` are ignored until you pass them through. Two kinds of files, two kinds of folders:
+
+- **Files the browser asks for** (a form handler, an API endpoint) go in a normal folder, e.g. `src/api/contact.php` → `/api/contact.php`.
+- **Code only those files use** (functions, config, Python scripts) goes in an underscore folder (`src/_php/`, `src/_py/`) that is blocked over HTTP. The public file loads it from disk, which the block doesn't affect: `require __DIR__ . "/../_php/lib.php";`
+
+Copy each folder in `eleventy.config.js`. A folder you forget is left out without a warning, and the build still passes:
 
 ```js
+eleventyConfig.addPassthroughCopy("src/api");
 eleventyConfig.addPassthroughCopy("src/_php");
 eleventyConfig.addPassthroughCopy("src/_py", {
 	// Python writes bytecode into __pycache__ when the code runs locally. Keep it out of _site/ (and the deploy).
