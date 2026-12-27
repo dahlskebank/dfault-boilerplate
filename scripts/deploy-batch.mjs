@@ -26,7 +26,7 @@
  *  from the build stays on the server until the next `npm run deploy`.
  *
  *  SINGLE SOURCE OF TRUTH: the active `EXCLUDES+=" --exclude-glob '…'"`
- *  and `UPLOAD_LAST+=…` lines in deploy.sh, and ASSET_WAIT_SECONDS.
+ *  and `UPLOAD_LAST+=…` lines in deploy.sh, and its two waits.
  *  This file keeps NO list of its own. It parses
  *  deploy.sh and applies lftp's own matching rules, so both deploy
  *  paths skip exactly the same remote-only files. (Lesson from a
@@ -256,9 +256,13 @@ if (!lastPatterns.length) {
 if (!mirrorLines.every((l) => /--delete\b/.test(l) || /\$\{?UPLOAD_LAST\}?/.test(l))) {
 	die("a mirror line in deploy.sh has neither --delete nor $UPLOAD_LAST. It would send the pages too early.");
 }
-const waitMatch = codeText.match(/^ASSET_WAIT_SECONDS=(\d+)\s*$/m);
-const WAIT = waitMatch ? Number(waitMatch[1]) : 120;
-if (!waitMatch) console.log("deploy-batch: ASSET_WAIT_SECONDS not found in deploy.sh, using 120.");
+function seconds(name, otherwise) {
+	const found = codeText.match(new RegExp(`^${name}=(\\d+)\\s*$`, "m"));
+	if (!found) console.log(`deploy-batch: ${name} not found in deploy.sh, using ${otherwise}.`);
+	return found ? Number(found[1]) : otherwise;
+}
+const WAIT = seconds("ASSET_WAIT_SECONDS", 120);
+const CHECK_WAIT = seconds("CHECK_WAIT_SECONDS", 10);
 if (!patterns.length) {
 	if (!usesVariable) die("no EXCLUDES list or --exclude-glob flags found in deploy.sh. Its shape changed; refusing to guess.");
 	console.log("deploy-batch: deploy.sh has no active excludes; every file in the build will be uploaded.");
@@ -420,6 +424,7 @@ main() {
   ${sftp} -b "$RUN/${path.basename(PAGES_BATCH)}" ${user}@${host}
 
   echo
+  sleep ${CHECK_WAIT}
   CHECK=0
   node scripts/check-upload.mjs "$BUILD" || CHECK=$?
   case "$CHECK" in

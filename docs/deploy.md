@@ -152,6 +152,9 @@ pages come after the wait, nobody can ask for a new file too early.
   keeps strangers out of a folder, and the files in it would lie open during the wait.
   The price: for two minutes the old pages have the new rules. If a script inside the
   page has changed, a strict security policy blocks the old one that long.
+- A site with a service worker puts `sw.js` on the list too, so the new worker doesn't
+  fetch the new files too early. The check asks for `sw.js` as well, which is why both
+  ways to deploy wait `CHECK_WAIT_SECONDS` (10) before it.
 - It only protects addresses that **change**. A CSS or JS file that keeps its address
   (no `?v=`, or a version number that wasn't bumped) can still be asked for during
   the wait, by a visitor on the old page.

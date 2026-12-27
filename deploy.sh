@@ -294,7 +294,11 @@ EXCLUDES+=" --exclude-glob '.well-known/acme-challenge/*'" # Let's Encrypt HTTP-
 #   *.php       in PHP projects: the pages and the code they share, together
 # Never .htaccess: it may be what keeps strangers out of a folder, and then the
 # files in it would lie open during the wait.
+#   sw.js       add it in a site with a service worker, so the new one doesn't
+#               fetch the new files too early
 ASSET_WAIT_SECONDS=120
+# And a moment before the check: it asks for what went up last as well (sw.js).
+CHECK_WAIT_SECONDS=10
 UPLOAD_LAST=""
 UPLOAD_LAST+=" --exclude-glob '*.html'"
 UPLOAD_LAST+=" --exclude-glob '*.php'"
@@ -409,6 +413,7 @@ fi
 
 # --- What does a browser get? ------------------------------------------------------
 # 0 = every file is right, 1 = a wrong one, 2 = not checked (no DNS yet, a login ...).
+sleep "$CHECK_WAIT_SECONDS"
 CHECK=0
 node scripts/check-upload.mjs "$LOCAL_DIR" || CHECK=$?
 case "$CHECK" in
