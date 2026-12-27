@@ -117,7 +117,8 @@ you removed from the build stays on the server until the next real
   uploaded (see the `google*.html` note below).
 
 `_temp/` is gitignored. The three files are build artefacts: make them again, never
-edit or commit them. `upload.sh` refuses to start if the build is newer than they are.
+edit or commit them. `upload.sh` refuses to start if the build is newer than they are,
+and it has no preview: the two batches are lists of what will be uploaded.
 
 ## The pages go last
 
@@ -126,7 +127,7 @@ Both ways to deploy do this:
 1. upload everything except the pages;
 2. wait 120 seconds;
 3. upload the pages (and with `npm run deploy`, remove what is gone);
-4. check what a browser gets (`npm run check:live`).
+4. check what a browser gets (`npm run check:upload`).
 
 **Why.** On 2026-12-27 a live site broke right after a correct upload. Every file on
 the server was right, but browsers got the changed CSS and JS in the length of the
@@ -137,46 +138,54 @@ such a file may be cached for a year. So the site stayed broken, also for new vi
 Measured on that host the same day, with 40 test files that were overwritten and then
 asked for once each: the 4 that were asked for at once came in the old length, and the
 36 that were first asked for after 5 to 90 seconds were right. The wrong copies were
-still wrong at the end. Files that shrink go wrong too: they come out too long, or the
-connection breaks. Another host, or a busier day, may be slower, so the wait is 120
-seconds.
+still wrong at the end. In the site that broke, a file that had shrunk was wrong too: it
+came out one byte too long. Another host, or a busier day, may be slower, so the wait is
+120 seconds.
 
 Nobody knows a new `?v=` address before the page that names it is live. So if the
 pages come after the wait, nobody can ask for a new file too early.
 
 **What to know:**
 
-- `UPLOAD_LAST` in `deploy.sh` is the list of what waits: `*.html`, `*.php` and
-  `.htaccess`. Its security policy can name a script inside the page by its hash, so
-  a new `.htaccess` doesn't fit the old pages. `ASSET_WAIT_SECONDS` is the wait.
+- `UPLOAD_LAST` in `deploy.sh` is the list of what waits: `*.html` and `*.php`.
+  `ASSET_WAIT_SECONDS` is the wait. Never put `.htaccess` on the list: it may be what
+  keeps strangers out of a folder, and the files in it would lie open during the wait.
+  The price: for two minutes the old pages have the new rules. If a script inside the
+  page has changed, a strict security policy blocks the old one that long.
 - It only protects addresses that **change**. A CSS or JS file that keeps its address
   (no `?v=`, or a version number that wasn't bumped) can still be asked for during
   the wait, by a visitor on the old page.
 - The pages can't be protected this way. The first visitor right after a deploy may get
   a cut page, but the host doesn't keep pages, so the next request is right.
-- During the wait the site is the old version, with the old pages.
+- During the wait, visitors see the old pages. Some of them get the new CSS and JS with
+  those pages, because the files on the server are already replaced. It lasts until the
+  pages are up. So if a deploy stops during the wait, finish it soon.
 
 ### When the check finds a wrong file
 
-`check-live: WRONG /assets/js/x.js?v=…` means that browsers get something else than
+`WRONG  /assets/js/x.js?v=…` means that browsers get something else than
 what is in the build. The file on the server is most likely right. It's the copy
 under that **address** that is wrong, and it can stay for up to a year. So the file
-needs a new address, and how it gets one depends on where its `?v=` comes from:
+needs a new address. Look at the one in the message:
 
-| The address | What to do |
-|---|---|
-| `?v=` is the time of the build (`{{ build.cacheBust }}`, the CSS and JS here) | Build and deploy again. |
-| `?v=` is a hash of the file (the `\| v` filter, for example share pictures) | A new build gives the **same** address. The file itself has to change: save the picture again, or add a comment to the script. |
-| `?v=` is a version number (some other sites) | Bump the version, and deploy. |
-| No `?v=` | Give the file one, or a new name. |
+| The address | Where it comes from | What to do |
+|---|---|---|
+| `?v=1798272699440` (13 digits) | The time of the build, `build.cacheBust` | Build and deploy again. |
+| `?v=3f2a9c1e` (8 letters and digits) | A hash of the file, the `v` filter | A new build gives the **same** address. The file itself has to change: add a comment to the CSS or JS, or save the picture again. |
+| `?v=v1.0.6` | A version number, in some sites | Bump the version, and deploy. |
+| No `?v=` | | Give the file one, or a new name. |
 
 Is it `another content`, and the address hasn't changed since the last deploy? Then
 browsers get the previous version of the file. The cure is the same.
 
-`check-live: NOT CHECKED` is no error in the upload. The site couldn't be reached yet
-(a new domain, a certificate that isn't ready), or it asks for a login.
+`check-upload: NOT CHECKED` is no error in the upload. The site couldn't be reached yet
+(a new domain, a certificate that isn't ready), it asks for a login, or its pages name
+no CSS or JS of their own.
 
-`npm run check:live` can be run by hand as long as `_site/` holds exactly what is
+A file that is on the `EXCLUDES` list but has a `?v=` in a page is checked too. If the
+server doesn't have it, the check says `status 404`.
+
+`npm run check:upload` can be run by hand as long as `_site/` holds exactly what is
 live. Don't run it in the first two minutes after files went up some other way. It asks
 for every file, and asking too early is what makes the bad copy.
 
@@ -186,12 +195,12 @@ for every file, and asking too early is what makes the bad copy.
 |------|---------|
 | `deploy.sh` | The lftp wrapper. Reads `.env`, checks the target, runs `mirror --reverse --delete --no-perms` with the `EXCLUDES` list. |
 | `scripts/deploy-batch.mjs` | Prepares the additive sftp upload (`npm run deploy:batch`) from `_site/` and `deploy.sh`'s `EXCLUDES` and `UPLOAD_LAST`. |
-| `scripts/check-live.mjs` | The last step of both: does a browser get the same CSS and JS as in the build? (`npm run check:live`) |
+| `scripts/check-upload.mjs` | The last step of both: does a browser get the same CSS and JS as in the build? (`npm run check:upload`) |
 | `.env` | Holds `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_REMOTE`, optional `DEPLOY_KEY` and the two optional switches. **Gitignored.** |
 | `.env.example` | Template, committed. |
 | `.npmrc` | `script-shell=...bash.exe` so `npm run deploy` works from cmd/PowerShell on Windows. On Linux/CI, override it with `NPM_CONFIG_SCRIPT_SHELL=/bin/bash`. |
 | `.vscode/tasks.json` | VS Code task `Deploy` (`npm run deploy`). Tracked in git. It has no `options.shell` of its own: `.npmrc` already picks the shell. |
-| `package.json` | The `deploy`, `deploy:batch` and `check:live` npm scripts. |
+| `package.json` | The `deploy`, `deploy:batch` and `check:upload` npm scripts. |
 | `~/.ssh/config` | (Optional, this machine only) Per-host `IdentityFile` so direct `ssh user@host` from a terminal also works without `-i`. |
 | `~/.ssh/known_hosts` | The server's host key, recorded on the first connection (see [Host key](#host-key)). |
 
@@ -462,8 +471,10 @@ In order of preference:
 | `another deploy is already running` | (Linux/WSL only, where `flock` exists.) Another deploy holds the lock on `.deploy.lock`. The lock dies with that process, so a leftover `.deploy.lock` file on its own never blocks a deploy. |
 | `unknown option '…'`, `got two folders` | A typo in the command, for example `--dryrun`. Nothing was deployed. The only option is `--dry-run`. |
 | `DEPLOY_HOST not set in .env` | Running outside the project root, or `.env` is missing. |
-| The live site is broken after a deploy, but `curl` shows every file whole | The host keeps a cut copy that only browsers get; `curl` doesn't ask for compression. Run `npm run check:live`, and see [When the check finds a wrong file](#when-the-check-finds-a-wrong-file). |
-| `… changed during the wait` / `… changed after the batches were made` | Something wrote to the build folder while the deploy was running, most likely `npm run watch`. The pages were not uploaded, so the live site still shows the old version. Stop it and deploy again. |
+| The live site is broken after a deploy, but `curl` shows every file whole | The host keeps a cut copy that only browsers get; `curl` doesn't ask for compression. Run `npm run check:upload`, and see [When the check finds a wrong file](#when-the-check-finds-a-wrong-file). |
+| `… changed during the wait` / `… changed after the batches were made` | Something wrote to the build folder while the deploy was running, most likely `npm run watch`. The pages were not uploaded: the old pages are live, but with the new CSS and JS. Stop it, and deploy again soon. |
+| `… is dated in the future` | A file in the build has a date that hasn't been yet, often a picture from a camera or a zip file. The deploy would take it for a change during the wait. Save the file again, and build. |
+| `scripts/check-upload.mjs is missing` | A new `deploy.sh` in an older site. Copy the script from the boilerplate too. |
 | `deploy.sh has no UPLOAD_LAST list` | A new `scripts/deploy-batch.mjs` with an older `deploy.sh`. Copy the `UPLOAD_LAST` block, or the whole file, from the boilerplate. |
 | Files uploaded but missing on the live site | `DEPLOY_REMOTE` pointing at a non-public subfolder. |
 | A hand-uploaded file vanished after a deploy | It isn't on the `EXCLUDES` list, or its parent folder doesn't exist in `_site/`. See [Remote-only files](#remote-only-files-excludes). |

@@ -10,7 +10,7 @@
  *                    file, for everything except the pages
  *    2-pages.batch   the pages, and what has to go up together with them
  *    upload.sh       runs it all: the files, a wait, the pages, and then
- *                    scripts/check-live.mjs
+ *                    scripts/check-upload.mjs
  *
  *  Run via:  npm run deploy:batch
  *       or:  node scripts/deploy-batch.mjs [LOCAL_DIR]   (default _site)
@@ -330,6 +330,8 @@ const skipped = [];
 				skipped.push(r);
 				continue;
 			}
+			// upload.sh stops when a file is newer than the batches, and this one always would be.
+			if (st.mtimeMs > Date.now() + 1000) die(`${rel(abs)} is dated in the future. Save it again (or: touch "${rel(abs)}"), and rebuild.`);
 			files.push(r);
 		}
 	}
@@ -362,7 +364,9 @@ const leaks = [
 // A page, or anything in a folder that waits as a whole.
 const goesLast = (f) => ancestorsAndSelf(f, false).some((part) => lastRules.some((rule) => matches(rule, part)));
 const pages = files.filter(goesLast);
-const others = files.filter((f) => !goesLast(f));
+// .htaccess first: it may be what keeps strangers out of the folder it lies in.
+const isRules = (f) => path.posix.basename(f) === ".htaccess";
+const others = files.filter((f) => !goesLast(f)).sort((a, b) => isRules(b) - isRules(a));
 
 console.log("deploy-batch: excludes (from deploy.sh): " + (patterns.length ? patterns.join(", ") : "none"));
 if (skipped.length) {
@@ -384,15 +388,53 @@ const uploadSh = `#!/usr/bin/env bash
 # Written by scripts/deploy-batch.mjs, together with the two batches beside it.
 # Uploads the site: adds and overwrites, never deletes. Don't edit this file.
 set -euo pipefail
-cd "$(dirname "$0")/../.."
-BUILD=${quote(localPrefix)}
+
+# Everything is in a function, so bash has read the whole file before it starts.
+# This file may be written again while it waits.
+main() {
+  cd "$(dirname "$0")/../.."
+  BUILD=${quote(localPrefix)}
+
+  if [ $# -gt 0 ] || { [ -n "\${DRY_RUN:-}" ] && [ "\${DRY_RUN:-}" != 0 ]; } || [ "\${npm_config_dry_run:-}" = true ]; then
+    echo "upload.sh: there is no preview here, and no options. Nothing was uploaded." >&2
+    echo "  What it would upload is listed in ${rel(FILES_BATCH)} and ${rel(PAGES_BATCH)}." >&2
+    exit 1
+  fi
+
+  # Copies of the batches, for this run only: if someone makes new ones during the
+  # wait, they belong to another build. -p keeps their time.
+  RUN=$(mktemp -d ${rel(OUT_DIR)}/run.XXXXXX)
+  trap 'rm -rf "$RUN"' EXIT
+  cp -p ${rel(FILES_BATCH)} ${rel(PAGES_BATCH)} "$RUN/"
+
+  stop_if_changed "Nothing was uploaded."
+  echo "1 of 2: everything except the pages (${others.length} files). \"Failure\" lines about folders that exist are harmless."
+  ${sftp} -b "$RUN/${path.basename(FILES_BATCH)}" ${user}@${host}
+
+  echo
+  echo "Waiting ${WAIT} seconds, until the server has forgotten the old file sizes ..."
+  sleep ${WAIT}
+
+  stop_if_changed "The pages were NOT uploaded: the old pages are live, but with the new CSS and JS. Finish this soon."
+  echo "2 of 2: the pages (${pages.length} files)."
+  ${sftp} -b "$RUN/${path.basename(PAGES_BATCH)}" ${user}@${host}
+
+  echo
+  CHECK=0
+  node scripts/check-upload.mjs "$BUILD" || CHECK=$?
+  case "$CHECK" in
+    0) echo "Upload complete." ;;
+    2) echo "Upload complete, but not checked: see the reason above." ;;
+    *) echo "upload.sh: uploaded, but the check failed: see above." >&2; exit 1 ;;
+  esac
+}
 
 # The batches belong to the build they were made from. If something in it is
 # newer than they are (a new build, or \`npm run watch\` after a save), then new
 # pages would go up with old files.
 stop_if_changed() {
   local changed
-  changed=$(find "$BUILD" -newer ${rel(PAGES_BATCH)} -print -quit)
+  changed=$(find "$BUILD" -newer "$RUN/${path.basename(PAGES_BATCH)}" -print -quit)
   if [ -n "$changed" ]; then
     echo "upload.sh: $changed changed after the batches were made. $1" >&2
     echo "  Stop npm run watch, then: npm run build && npm run deploy:batch, and run this again." >&2
@@ -400,26 +442,8 @@ stop_if_changed() {
   fi
 }
 
-stop_if_changed "Nothing was uploaded."
-echo "1 of 2: everything except the pages (${others.length} files). \"Failure\" lines about folders that exist are harmless."
-${sftp} -b ${rel(FILES_BATCH)} ${user}@${host}
-
-echo
-echo "Waiting ${WAIT} seconds, until the server has forgotten the old file sizes ..."
-sleep ${WAIT}
-
-stop_if_changed "The pages were NOT uploaded, so the live site still shows the old version."
-echo "2 of 2: the pages (${pages.length} files)."
-${sftp} -b ${rel(PAGES_BATCH)} ${user}@${host}
-
-echo
-CHECK=0
-node scripts/check-live.mjs "$BUILD" || CHECK=$?
-case "$CHECK" in
-  0) echo "Upload complete." ;;
-  2) echo "Upload complete, but not checked: see the reason above." ;;
-  *) echo "upload.sh: uploaded, but the check failed: see above." >&2; exit 1 ;;
-esac
+main "$@"
+exit
 `;
 
 mkdirSync(OUT_DIR, { recursive: true });

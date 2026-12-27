@@ -22,7 +22,7 @@
 # everything except the remote-only files in the EXCLUDES list below.
 #
 # A real deploy takes at least ASSET_WAIT_SECONDS: files first, a wait, then the
-# pages (see UPLOAD_LAST below), and in the end scripts/check-live.mjs looks at
+# pages (see UPLOAD_LAST below), and in the end scripts/check-upload.mjs looks at
 # what a browser gets.
 #
 # Full guide: docs/deploy.md
@@ -227,10 +227,18 @@ fi
 # Where flock exists (Linux, WSL) the guard works, and the trap removes the lock
 # file when this script exits, so no stale .deploy.lock is left behind. (A leftover
 # file never blocks flock anyway: the lock dies with the process that held it.)
+LOCK_HELD=""
+STARTED=""
+# Runs however the script ends.
+cleanup() {
+  if [ -n "$STARTED" ]; then rm -f "$STARTED"; fi
+  if [ -n "$LOCK_HELD" ]; then rm -f ./.deploy.lock; fi
+}
+trap cleanup EXIT
 if command -v flock >/dev/null 2>&1; then
   exec 9>./.deploy.lock
   flock -n 9 || { echo "deploy.sh: another deploy is already running." >&2; exit 1; }
-  trap 'rm -f ./.deploy.lock' EXIT
+  LOCK_HELD=1
 fi
 
 DRY_FLAG=""
@@ -284,13 +292,12 @@ EXCLUDES+=" --exclude-glob '.well-known/acme-challenge/*'" # Let's Encrypt HTTP-
 # scripts/deploy-batch.mjs too.
 #   *.html      the pages
 #   *.php       in PHP projects: the pages and the code they share, together
-#   .htaccess   its security policy may name a script inside the page (by hash),
-#               so the new one doesn't fit the old pages
+# Never .htaccess: it may be what keeps strangers out of a folder, and then the
+# files in it would lie open during the wait.
 ASSET_WAIT_SECONDS=120
 UPLOAD_LAST=""
 UPLOAD_LAST+=" --exclude-glob '*.html'"
 UPLOAD_LAST+=" --exclude-glob '*.php'"
-UPLOAD_LAST+=" --exclude-glob '.htaccess'"
 
 echo "$MODE_LABEL"
 echo "  Site  : https://$SITE_HOST"
@@ -355,10 +362,21 @@ EOF
 # No --delete here: a file that is leaving stays until the pages that use it are
 # gone, and step 2 removes it.
 if [ -z "$PREVIEW" ]; then
+  if [ ! -f scripts/check-upload.mjs ]; then
+    echo "deploy.sh: scripts/check-upload.mjs is missing, and the deploy ends with it. Copy it from the boilerplate this site was made from. Nothing was deployed." >&2
+    exit 1
+  fi
+
   # The time of this file is when the deploy started, for the check after the wait.
+  # Each run has its own, so a second deploy can't move the first one's start.
   mkdir -p _temp/deploy
-  STARTED="_temp/deploy/started"
-  : > "$STARTED"
+  STARTED=$(mktemp _temp/deploy/started.XXXXXX)
+  FUTURE=$(find "$LOCAL_DIR" -newer "$STARTED" -print -quit)
+  if [ -n "$FUTURE" ]; then
+    echo "deploy.sh: $FUTURE is dated in the future (or being written right now), so it would look like a change during the wait. Nothing was deployed." >&2
+    echo "  Stop npm run watch, or save that file again, and rebuild." >&2
+    exit 1
+  fi
 
   echo "1 of 2: everything except the pages"
   run_lftp "mirror --reverse --verbose --no-perms --parallel=4 $EXCLUDES $UPLOAD_LAST \"$LOCAL_DIR\" \"$DEPLOY_REMOTE\";"
@@ -373,8 +391,8 @@ if [ -z "$PREVIEW" ]; then
   # it changes the time of its folder.
   CHANGED=$(find "$LOCAL_DIR" -newer "$STARTED" -print -quit)
   if [ -n "$CHANGED" ]; then
-    echo "deploy.sh: $CHANGED changed during the wait. The pages were NOT uploaded, so the live site still shows the old version." >&2
-    echo "  Stop npm run watch and deploy again." >&2
+    echo "deploy.sh: $CHANGED changed during the wait. The pages were NOT uploaded: the old pages are live, but with the new CSS and JS." >&2
+    echo "  Stop npm run watch, and deploy again soon." >&2
     exit 1
   fi
   echo "2 of 2: the pages, and removing what is gone"
@@ -392,7 +410,7 @@ fi
 # --- What does a browser get? ------------------------------------------------------
 # 0 = every file is right, 1 = a wrong one, 2 = not checked (no DNS yet, a login ...).
 CHECK=0
-node scripts/check-live.mjs "$LOCAL_DIR" || CHECK=$?
+node scripts/check-upload.mjs "$LOCAL_DIR" || CHECK=$?
 case "$CHECK" in
   0) echo "Deploy complete." ;;
   2) echo "Deploy complete, but not checked: see the reason above." ;;

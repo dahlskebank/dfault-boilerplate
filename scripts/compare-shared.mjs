@@ -28,7 +28,7 @@ export const SHARED = [
 	// Build, checks and deploy
 	"scripts/bump-version.js",
 	"scripts/check-js.js",
-	"scripts/check-live.mjs",
+	"scripts/check-upload.mjs",
 	"scripts/check-refs.js",
 	"scripts/check-root.js",
 	"scripts/clean.js",

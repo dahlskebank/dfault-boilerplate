@@ -1,13 +1,13 @@
 /*
  * ============================================================
- *  DOES A BROWSER GET THE RIGHT FILES?  —  scripts/check-live.mjs
+ *  DOES A BROWSER GET THE RIGHT FILES?  —  scripts/check-upload.mjs
  * ============================================================
- *  Fetches every CSS and JS file the pages load from the live site, the way
- *  a browser asks for them, and compares each one byte for byte with the
- *  file in the build.
+ *  Fetches the CSS and JS files that the pages name from the live site, the
+ *  way a browser asks for them, and compares each one byte for byte with the
+ *  file in the build. Anything else with ?v= in its address is checked too.
  *
- *  Run via:  npm run check:live
- *       or:  node scripts/check-live.mjs [LOCAL_DIR]     (default _site)
+ *  Run via:  npm run check:upload
+ *       or:  node scripts/check-upload.mjs [LOCAL_DIR]     (default _site)
  *
  *  Both deploys run it as their last step. By hand: only while the build
  *  folder still holds what was deployed, and never in the first minutes
@@ -23,7 +23,8 @@
  *
  *  Exit code:  0  every file is right
  *              1  a browser gets a wrong file
- *              2  not checked: the site can't be reached, or asks for a login
+ *              2  not checked: the site can't be reached or asks for a login, or
+ *                 there is nothing to check
  * ============================================================
  */
 
@@ -41,23 +42,44 @@ export const ACCEPT_ENCODINGS = ["gzip, deflate, br, zstd", "gzip", "identity"];
 
 /* --- What to check ------------------------------------------- */
 
-// A quoted address of a stylesheet or script, or any address with ?v= in it
-// (images in a srcset have commas and no quotes of their own).
-const ADDRESSES = [/(?<=["'`])[^"'`\s<>]+\.(?:css|m?js)(?=["'`])/g, /[^"'`\s,()<>=]+\?v=[^"'`\s,()<>]+/g];
+// The address of a stylesheet or script, in quotes or right after a "=".
+const CSS_JS = /(?<=["'`=])[^"'`=\s<>]+\.(?:css|m?js)(?:\?[^"'`\s<>]*)?(?=["'`\s>])/g;
+
+// Any address with ?v= in it. A srcset has several, with commas between them.
+// Found from the middle: read backwards from "?v=" to where the address starts.
+// One pattern for the whole address would be slow on a font or a picture that is
+// written into the page as text, which is one word of a hundred thousand letters.
+function stamped(text) {
+	const found = [];
+	for (const { index, 0: end } of text.matchAll(/\?v=[^"'`\s,()<>]+/g)) {
+		let start = index;
+		while (start > 0 && !/["'`\s,()<>=]/.test(text[start - 1])) start--;
+		found.push(text.slice(start, index) + end);
+	}
+	return found;
+}
+
+const isFile = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
 
 // pageAssets("_site", "mysite.no") → [{ url: "/assets/js/a.js?v=1", file: "…/_site/assets/js/a.js" }]
-// Scripts are read as well as pages: they import other scripts, and pick them.
+// Stylesheets and scripts are read as well as pages: they load other files.
 export function pageAssets(localDir, siteHost) {
 	const found = new Map();
 	for (const name of fs.readdirSync(localDir, { recursive: true })) {
-		if (!/\.(html|m?js)$/.test(name)) continue;
+		if (!/\.(html|css|m?js)$/.test(name) || !isFile(path.join(localDir, name))) continue;
 		const text = fs.readFileSync(path.join(localDir, name), "utf8");
-		const standsOn = `https://${siteHost}/${name.replaceAll("\\", "/")}`;
-		for (const [address] of ADDRESSES.flatMap((re) => [...text.matchAll(re)])) {
+		const standsOn = `https://${siteHost}/${encodeURI(name.replaceAll("\\", "/"))}`;
+		for (const address of [...(text.match(CSS_JS) || []), ...stamped(text)]) {
 			const url = URL.parse(address.replaceAll("&amp;", "&"), standsOn);
-			if (url?.host !== siteHost) continue;
-			const file = path.join(localDir, decodeURIComponent(url.pathname));
-			if (fs.existsSync(file) && fs.statSync(file).isFile()) found.set(url.pathname + url.search, file);
+			// PHP is left out: the server answers with what it does, not with the file.
+			if (url?.host !== siteHost || url.pathname.endsWith(".php")) continue;
+			let file;
+			try {
+				file = path.join(localDir, decodeURIComponent(url.pathname));
+			} catch {
+				continue; // "50%.js" in some script's text: not an address
+			}
+			if (isFile(file)) found.set(url.pathname + url.search, file);
 		}
 	}
 	return [...found].map(([url, file]) => ({ url, file })).sort((a, b) => (a.url < b.url ? -1 : 1));
@@ -82,7 +104,7 @@ export function compare(local, served) {
 
 // get(url, acceptEncoding) → { status, encoding, body }, or it throws.
 // One request at a time: many at once make a shared host answer "busy".
-export async function checkLive({ assets, get, pause = 2000 }) {
+export async function checkUpload({ assets, get, pause = 2000 }) {
 	// A busy host or a dropped connection says nothing about the file, so ask
 	// again, twice at most.
 	const ask = async (url, encoding) => {
@@ -97,7 +119,7 @@ export async function checkLive({ assets, get, pause = 2000 }) {
 		}
 	};
 
-	if (!assets.length) return { checked: 0, failures: ["no CSS or JS files found in the pages. Is this the right folder?"] };
+	if (!assets.length) return { checked: 0, failures: [], unchecked: "the pages name no CSS or JS files on this site" };
 	const home = await ask("/", "identity");
 	if (home.error) return { checked: 0, failures: [], unchecked: `the site can't be reached (${home.error})` };
 	if (home.status === 401) return { checked: 0, failures: [], unchecked: "the site asks for a login" };
@@ -157,8 +179,9 @@ const liveGet = (ip, host) => (url, acceptEncoding) =>
 	});
 
 /* --- The command ---------------------------------------------
- *  Only when this file is run, not when a test imports it. */
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+ *  Only when this file is run, not when a test imports it. realpath, because
+ *  the project may have been opened through a linked folder. */
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
 	const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 	const localDir = path.resolve(root, process.argv[2] || "_site");
 	const { protocol, host } = new URL(loadSiteData().url);
@@ -166,25 +189,26 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 	let result;
 	if (protocol !== "https:" || /(^|\.)example\.(com|org|net)$/.test(host)) {
 		result = { failures: [], unchecked: `the url in site.json is ${protocol}//${host}` };
-	} else if (!fs.existsSync(localDir)) {
-		result = { failures: [`there is no folder ${localDir}`] };
+	} else if (!isFile(path.join(localDir, "index.html"))) {
+		result = { failures: [`there is no index.html in ${localDir}. Is it the right folder?`] };
 	} else {
 		const assets = pageAssets(localDir, host);
-		console.log(`check-live: ${assets.length} files on https://${host}, the way a browser asks for them …`);
+		const files = `${assets.length} file${assets.length === 1 ? "" : "s"}`;
+		console.log(`check-upload: ${files} on https://${host}, the way a browser asks for them …`);
 		try {
-			result = await checkLive({ assets, get: liveGet(await resolveIp(host), host) });
+			result = await checkUpload({ assets, get: liveGet(await resolveIp(host), host) });
 		} catch (error) {
 			result = { failures: [], unchecked: error.message };
 		}
-		if (!result.failures.length && !result.unchecked) console.log(`check-live: all ${assets.length} files are right (${result.checked} requests)`);
+		if (!result.failures.length && !result.unchecked) console.log(`check-upload: all right, ${files} in ${result.checked} requests`);
 	}
 
 	if (result.unchecked) {
-		console.error(`check-live: NOT CHECKED: ${result.unchecked}.`);
+		console.error(`check-upload: NOT CHECKED: ${result.unchecked}.`);
 		process.exitCode = 2;
 	} else if (result.failures.length) {
 		for (const failure of result.failures) console.error(`  WRONG  ${failure}`);
-		console.error("check-live: browsers get wrong files. What to do: docs/deploy.md → \"When the check finds a wrong file\".");
+		console.error("check-upload: browsers get wrong files. What to do: docs/deploy.md → \"When the check finds a wrong file\".");
 		process.exitCode = 1;
 	}
 }
