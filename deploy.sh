@@ -301,6 +301,12 @@ echo
 #                              key ever CHANGES. yes (DEPLOY_STRICT_HOSTKEY=1):
 #                              only hosts already in known_hosts, i.e. pinned
 #                              during setup (docs/deploy.md).
+#   open -u USER, ...    the comma gives lftp an EMPTY password. Without it
+#                        (open sftp://USER@HOST) lftp asks for a password before
+#                        it connects, even though the SSH key does the login, and
+#                        where it can't show a prompt it prints "GetPass() failed
+#                        -- assume anonymous login" and fails. ssh never uses the
+#                        empty password: BatchMode=yes never asks for one.
 #   mirror ... $EXCLUDES the remote-only files above are skipped on both sides.
 HOSTKEY_POLICY="accept-new"
 if [ "${DEPLOY_STRICT_HOSTKEY:-}" = "1" ]; then
@@ -312,7 +318,7 @@ set cmd:fail-exit yes;
 set net:timeout 30;
 set net:max-retries 3;
 set sftp:connect-program "ssh -a -x -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=$HOSTKEY_POLICY -i \"$DEPLOY_KEY\"";
-open sftp://$DEPLOY_USER@$DEPLOY_HOST;
+open -u $DEPLOY_USER, sftp://$DEPLOY_HOST;
 mirror --reverse --delete --verbose --no-perms --parallel=4 $EXCLUDES $DRY_FLAG "$LOCAL_DIR" "$DEPLOY_REMOTE";
 bye
 EOF
