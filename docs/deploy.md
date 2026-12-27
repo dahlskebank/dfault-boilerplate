@@ -56,7 +56,8 @@ How to read it:
   the same name, only means that the server's copy is replaced.
 - A line that starts with `rm` = **will be deleted** from the server. Those are the
   ones to look at.
-- No such lines at all = the server already has everything.
+- One `mkdir -p` line comes first in every preview, also when the folder exists. If that
+  is the only line, there is nothing to upload: the server already has everything.
 - **Every single file listed as `Transferring`** is normal right after a new build
   (all files have a new time). It's also what a failed login looks like: lftp then
   sees an empty server, and the preview still ends with `Dry-run complete`.
