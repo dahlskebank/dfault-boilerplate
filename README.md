@@ -114,7 +114,8 @@ Run `npm run build` before a deploy, or whenever you want every check at once. I
 | `npm run compare` | In a site made from this boilerplate, or in dfault-bare: which shared files differ from this project ([Shared files](#shared-files)) |
 | `npm run phone` | Shows `_site/` to a phone on the same Wi-Fi, and prints the address to type. Google Analytics is left out |
 | `npm run deploy` | `npm run build`, then `./deploy.sh _site` ([Deployment](#deployment)) |
-| `npm run deploy:batch` | Additive sftp batch for shells without a terminal (`scripts/deploy-batch.mjs`) |
+| `npm run deploy:batch` | Prepares an additive sftp upload for shells without a terminal (`scripts/deploy-batch.mjs`) |
+| `npm run check:live` | Does a browser get the same CSS and JS as in the build? Both deploys end with it (`scripts/check-live.mjs`) |
 | `npm run bump:patch` / `bump:minor` / `bump:major` | Bumps site.json `version` (shown in the footer) and keeps package.json and package-lock.json in step |
 
 ## Shared files
@@ -359,8 +360,9 @@ localStorage keys the site uses: `theme`, `flat`, `bootswatchTheme`, `cookieCons
 │   ├── check-js.js         npm run lint:js
 │   ├── check-refs.js       npm run check:refs
 │   ├── check-root.js       npm run check:root
+│   ├── check-live.mjs      npm run check:live (what a browser gets from the live site)
 │   ├── clean.js            npm run clean
-│   ├── deploy-batch.mjs    npm run deploy:batch (additive sftp batch)
+│   ├── deploy-batch.mjs    npm run deploy:batch (additive sftp upload)
 │   ├── minify.js           last step of npm run build
 │   ├── serve-phone.mjs     npm run phone
 │   └── site-data.js        reads site.json (or site.js) for eleventy.config.js, check-refs.js and both deploy paths
@@ -370,7 +372,7 @@ localStorage keys the site uses: `theme`, `flat`, `bootswatchTheme`, `cookieCons
 └── _site/  node_modules/   build output and dependencies (ignored)
 ```
 
-Everything above is tracked in git except `.env`, `.claude/`, `_site/`, `node_modules/` and the contents of `_temp/`. `.gitignore` also ignores `.superpowers/`, `.worktrees/`, `CLAUDE.local.md`, `deploy.batch` and `*.log`. Folders such as `docs/briefs/`, `docs/reviews/`, `tests/` and `archive/` are created when needed; the table in CLAUDE.md says what goes where.
+Everything above is tracked in git except `.env`, `.claude/`, `_site/`, `node_modules/` and the contents of `_temp/`. `.gitignore` also ignores `.superpowers/`, `.worktrees/`, `CLAUDE.local.md`, `*.batch` and `*.log`. Folders such as `docs/briefs/`, `docs/reviews/`, `tests/` and `archive/` are created when needed; the table in CLAUDE.md says what goes where.
 
 ```
 src/
@@ -498,7 +500,9 @@ Before lftp runs (dry-runs included), `deploy.sh` refuses:
 
 `.env` may only hold the six `DEPLOY_*` keys from `.env.example`; any other line is skipped with a warning. Files on the `EXCLUDES` list in `deploy.sh` (`.htpasswd*`, `google*.html`, `BingSiteAuth.xml`, `.well-known/acme-challenge/*`) are neither uploaded nor deleted. The concurrency guard only works where `flock` exists (Linux, WSL); Git for Windows doesn't ship it, so in Git Bash the guard is skipped.
 
-In a shell without a terminal (Claude Code's, for one) lftp hangs. There, `npm run deploy:batch` writes an **additive** sftp batch to `_temp/deploy/deploy.batch` (it never deletes) from the same exclude list. Use it only when the script exits 0 and prints `leak check: clean`, and run the printed `sftp` command from the project root.
+In a shell without a terminal (Claude Code's, for one) lftp hangs. There, `npm run deploy:batch` prepares an **additive** upload in `_temp/deploy/` (it never deletes) from the same exclude list. Use it only when the script exits 0 and prints `leak check: clean`. Then upload with `bash _temp/deploy/upload.sh`.
+
+Both ways send the pages last, about two minutes after everything else, and then check what a browser gets. Why: [docs/deploy.md](docs/deploy.md#the-pages-go-last).
 
 ### Other hosts (Netlify, Vercel, CI)
 

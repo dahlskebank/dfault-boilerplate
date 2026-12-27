@@ -43,7 +43,7 @@ Thumbs.db
 
 # Deploy batch file and logs — they belong in _temp/deploy/ (ignored
 # anyway); these lines catch one that lands anywhere else, e.g. the root
-deploy.batch
+*.batch
 *.log
 
 # Temp/scratch files — disposable, never committed. Everything in the

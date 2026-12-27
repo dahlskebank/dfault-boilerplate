@@ -23,6 +23,11 @@ The build's `clean` step deletes `_site/` first, so stale pages from a renamed
 or deleted source file can't reach the server. Side effect: Laragon answers 404
 for a second or two while the build runs.
 
+A deploy takes at least two minutes, because [the pages go last](#the-pages-go-last).
+Leave the project alone until it says `Deploy complete.`: if the build changes in the
+meantime (a save while `npm run watch` is on, for example), the deploy stops before
+the pages.
+
 ### Skip the build
 
 ```bash
@@ -43,7 +48,18 @@ DRY_RUN=1 ./deploy.sh _site
 
 Shows every upload + remove that would happen, without touching the server. Use
 this whenever you're nervous, especially on a new project before the very first
-real deploy.
+real deploy. There is no wait and no check in a preview.
+
+How to read it:
+
+- `Transferring file` = will be uploaded. `Removing old file` right before it, with
+  the same name, only means that the server's copy is replaced.
+- A line that starts with `rm` = **will be deleted** from the server. Those are the
+  ones to look at.
+- No such lines at all = the server already has everything.
+- **Every single file listed as `Transferring`** is normal right after a new build
+  (all files have a new time). It's also what a failed login looks like: lftp then
+  sees an empty server, and the preview still ends with `Dry-run complete`.
 
 These do the same, so a preview never turns into a real deploy because of how
 you asked for it:
@@ -73,39 +89,109 @@ npm run build
 npm run deploy:batch        # same as: node scripts/deploy-batch.mjs
 ```
 
-It writes `_temp/deploy/deploy.batch` (one `-mkdir` per folder, one `put` per
-file) and prints the `sftp -b …` command that uploads it, run from the project
-root. It is **additive**: it overwrites and adds, and **never deletes**. A file
+This only writes three files in `_temp/deploy/`: `1-files.batch` (one `-mkdir` per
+folder, one `put` per file), `2-pages.batch`, and `upload.sh`, which runs them. Then,
+from the project root:
+
+```bash
+bash _temp/deploy/upload.sh
+```
+
+It sends the files, waits, sends the pages ([why](#the-pages-go-last)), and checks
+what a browser gets. Don't run the two batches yourself: the wait between them is the
+point. It is **additive**: it overwrites and adds, and **never deletes**. A file
 you removed from the build stays on the server until the next real
 `npm run deploy`.
 
 - It reads the exclude list straight out of `deploy.sh` (the active
   `EXCLUDES+=` lines) and applies lftp's own matching rules, so both deploy
   paths skip exactly the same remote-only files. There is no second list to
-  keep in sync.
+  keep in sync. The same goes for `UPLOAD_LAST` and the length of the wait.
 - It refuses the same targets `deploy.sh` refuses (see
   [Target checks](#target-checks)): an additive upload can't delete, but it
   can still overwrite another site's `index.html`.
-- It leak-checks the finished batch before writing it. **Only use the batch
-  when the script exits 0 and prints `leak check: clean`.** On any failure it writes
-  nothing, and it removes the batch from an earlier run first.
+- It leak-checks every path before writing anything. **Only upload when the script
+  exits 0 and prints `leak check: clean`.** On any failure it writes nothing, and it
+  removes what an earlier run wrote first.
 - It lists any file that exists in `_site/` but is excluded and therefore NOT
   uploaded (see the `google*.html` note below).
 
-`_temp/` is gitignored. The batch is a build artefact: regenerate it, never
-edit or commit it.
+`_temp/` is gitignored. The three files are build artefacts: make them again, never
+edit or commit them. `upload.sh` refuses to start if the build is newer than they are.
+
+## The pages go last
+
+Both ways to deploy do this:
+
+1. upload everything except the pages;
+2. wait 120 seconds;
+3. upload the pages (and with `npm run deploy`, remove what is gone);
+4. check what a browser gets (`npm run check:live`).
+
+**Why.** On 2026-12-27 a live site broke right after a correct upload. Every file on
+the server was right, but browsers got the changed CSS and JS in the length of the
+**old** files: a script that had grown lost its end. The host had remembered the old
+sizes. It also kept the compressed copy it had made, under the new `?v=` address, and
+such a file may be cached for a year. So the site stayed broken, also for new visitors.
+
+Measured on that host the same day, with 40 test files that were overwritten and then
+asked for once each: the 4 that were asked for at once came in the old length, and the
+36 that were first asked for after 5 to 90 seconds were right. The wrong copies were
+still wrong at the end. Files that shrink go wrong too: they come out too long, or the
+connection breaks. Another host, or a busier day, may be slower, so the wait is 120
+seconds.
+
+Nobody knows a new `?v=` address before the page that names it is live. So if the
+pages come after the wait, nobody can ask for a new file too early.
+
+**What to know:**
+
+- `UPLOAD_LAST` in `deploy.sh` is the list of what waits: `*.html`, `*.php` and
+  `.htaccess`. Its security policy can name a script inside the page by its hash, so
+  a new `.htaccess` doesn't fit the old pages. `ASSET_WAIT_SECONDS` is the wait.
+- It only protects addresses that **change**. A CSS or JS file that keeps its address
+  (no `?v=`, or a version number that wasn't bumped) can still be asked for during
+  the wait, by a visitor on the old page.
+- The pages can't be protected this way. The first visitor right after a deploy may get
+  a cut page, but the host doesn't keep pages, so the next request is right.
+- During the wait the site is the old version, with the old pages.
+
+### When the check finds a wrong file
+
+`check-live: WRONG /assets/js/x.js?v=…` means that browsers get something else than
+what is in the build. The file on the server is most likely right. It's the copy
+under that **address** that is wrong, and it can stay for up to a year. So the file
+needs a new address, and how it gets one depends on where its `?v=` comes from:
+
+| The address | What to do |
+|---|---|
+| `?v=` is the time of the build (`{{ build.cacheBust }}`, the CSS and JS here) | Build and deploy again. |
+| `?v=` is a hash of the file (the `\| v` filter, for example share pictures) | A new build gives the **same** address. The file itself has to change: save the picture again, or add a comment to the script. |
+| `?v=` is a version number (some other sites) | Bump the version, and deploy. |
+| No `?v=` | Give the file one, or a new name. |
+
+Is it `another content`, and the address hasn't changed since the last deploy? Then
+browsers get the previous version of the file. The cure is the same.
+
+`check-live: NOT CHECKED` is no error in the upload. The site couldn't be reached yet
+(a new domain, a certificate that isn't ready), or it asks for a login.
+
+`npm run check:live` can be run by hand as long as `_site/` holds exactly what is
+live. Don't run it in the first two minutes after files went up some other way. It asks
+for every file, and asking too early is what makes the bad copy.
 
 ## Files involved
 
 | File | Purpose |
 |------|---------|
 | `deploy.sh` | The lftp wrapper. Reads `.env`, checks the target, runs `mirror --reverse --delete --no-perms` with the `EXCLUDES` list. |
-| `scripts/deploy-batch.mjs` | Builds the additive sftp batch (`npm run deploy:batch`) from `_site/` and `deploy.sh`'s `EXCLUDES`. |
+| `scripts/deploy-batch.mjs` | Prepares the additive sftp upload (`npm run deploy:batch`) from `_site/` and `deploy.sh`'s `EXCLUDES` and `UPLOAD_LAST`. |
+| `scripts/check-live.mjs` | The last step of both: does a browser get the same CSS and JS as in the build? (`npm run check:live`) |
 | `.env` | Holds `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_REMOTE`, optional `DEPLOY_KEY` and the two optional switches. **Gitignored.** |
 | `.env.example` | Template, committed. |
 | `.npmrc` | `script-shell=...bash.exe` so `npm run deploy` works from cmd/PowerShell on Windows. On Linux/CI, override it with `NPM_CONFIG_SCRIPT_SHELL=/bin/bash`. |
 | `.vscode/tasks.json` | VS Code task `Deploy` (`npm run deploy`). Tracked in git. It has no `options.shell` of its own: `.npmrc` already picks the shell. |
-| `package.json` | The `deploy` and `deploy:batch` npm scripts. |
+| `package.json` | The `deploy`, `deploy:batch` and `check:live` npm scripts. |
 | `~/.ssh/config` | (Optional, this machine only) Per-host `IdentityFile` so direct `ssh user@host` from a terminal also works without `-i`. |
 | `~/.ssh/known_hosts` | The server's host key, recorded on the first connection (see [Host key](#host-key)). |
 
@@ -215,9 +301,10 @@ the boilerplate remote). Then:
    ```bash
    DRY_RUN=1 ./deploy.sh _site
    ```
-6. Look for any "Removing extra file" / "Removing extra subdirectory" lines that
-   surprise you. If there are none, or only files you expect to be removed, the
-   real deploy is safe. A file on the `EXCLUDES` list must never appear there.
+6. Look for lines that start with `rm`: those files will be deleted from the server
+   ([how to read a preview](#preview-what-would-happen-no-changes)). If there are none,
+   or only files you expect, the real deploy is safe. A file on the `EXCLUDES` list
+   must never appear there.
 
 ## Target checks
 
@@ -287,7 +374,7 @@ Commented examples ready to switch on: `_config/paths.php` (per-environment
 runtime config, see the README's `.data/` section), `api/data/*` (data the live
 site writes itself), `cgi-bin/*` (cPanel hosts create it inside `public_html`).
 Add one `EXCLUDES+=" --exclude-glob '<pattern>'"` line per path, then check with
-`DRY_RUN=1` that it no longer shows up in the "Removing" lines.
+`DRY_RUN=1` that it no longer shows up in the `rm` lines.
 
 How lftp matches a pattern (checked with lftp 4.9.2):
 
@@ -337,9 +424,8 @@ In order of preference:
 - **`deploy.sh` refuses to run if `_site/index.html` is missing.** This catches
   the "build failed silently and `_site/` is empty" disaster, which would
   otherwise wipe the entire live site via `--delete`.
-- **Always dry-run before a deploy you're nervous about.** Watch for
-  "Removing extra file" / "Removing extra subdirectory" lines that don't match
-  what you expect.
+- **Always dry-run before a deploy you're nervous about.** Watch for lines that
+  start with `rm` and don't match what you expect.
 - **Don't start a second deploy while one is running.** The `flock` guard in
   `deploy.sh` only works where `flock` exists (Linux, WSL). Git for Windows
   doesn't ship it, so in Git Bash the guard is skipped and nothing stops two
@@ -376,6 +462,9 @@ In order of preference:
 | `another deploy is already running` | (Linux/WSL only, where `flock` exists.) Another deploy holds the lock on `.deploy.lock`. The lock dies with that process, so a leftover `.deploy.lock` file on its own never blocks a deploy. |
 | `unknown option '…'`, `got two folders` | A typo in the command, for example `--dryrun`. Nothing was deployed. The only option is `--dry-run`. |
 | `DEPLOY_HOST not set in .env` | Running outside the project root, or `.env` is missing. |
+| The live site is broken after a deploy, but `curl` shows every file whole | The host keeps a cut copy that only browsers get; `curl` doesn't ask for compression. Run `npm run check:live`, and see [When the check finds a wrong file](#when-the-check-finds-a-wrong-file). |
+| `… changed during the wait` / `… changed after the batches were made` | Something wrote to the build folder while the deploy was running, most likely `npm run watch`. The pages were not uploaded, so the live site still shows the old version. Stop it and deploy again. |
+| `deploy.sh has no UPLOAD_LAST list` | A new `scripts/deploy-batch.mjs` with an older `deploy.sh`. Copy the `UPLOAD_LAST` block, or the whole file, from the boilerplate. |
 | Files uploaded but missing on the live site | `DEPLOY_REMOTE` pointing at a non-public subfolder. |
 | A hand-uploaded file vanished after a deploy | It isn't on the `EXCLUDES` list, or its parent folder doesn't exist in `_site/`. See [Remote-only files](#remote-only-files-excludes). |
 | A file in `_site/` never reaches the server | It matches an `EXCLUDES` pattern. `npm run deploy:batch` lists such files. |

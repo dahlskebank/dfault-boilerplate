@@ -3,13 +3,21 @@
  *  ADDITIVE DEPLOY BATCH  —  scripts/deploy-batch.mjs
  * ============================================================
  *
- *  Writes _temp/deploy/deploy.batch: an explicit sftp batch, one
- *  `-mkdir` per folder and one `put` per file, that uploads the
- *  built site WITHOUT deleting anything on the server.
+ *  Writes three files in _temp/deploy/ that upload the built site
+ *  WITHOUT deleting anything on the server:
+ *
+ *    1-files.batch   for sftp: one `-mkdir` per folder and one `put` per
+ *                    file, for everything except the pages
+ *    2-pages.batch   the pages, and what has to go up together with them
+ *    upload.sh       runs it all: the files, a wait, the pages, and then
+ *                    scripts/check-live.mjs
  *
  *  Run via:  npm run deploy:batch
  *       or:  node scripts/deploy-batch.mjs [LOCAL_DIR]   (default _site)
- *  then upload with the sftp command it prints at the end.
+ *  This only writes the files. Then upload:  bash _temp/deploy/upload.sh
+ *
+ *  Why the pages wait: some hosts remember a file's old size for a while
+ *  and send a new script cut off. See "The pages go last" in docs/deploy.md.
  *
  *  Why it exists: deploy.sh (lftp mirror --delete) is the real, full
  *  deploy, run from an interactive Git Bash. lftp hangs in a shell
@@ -18,7 +26,8 @@
  *  from the build stays on the server until the next `npm run deploy`.
  *
  *  SINGLE SOURCE OF TRUTH: the active `EXCLUDES+=" --exclude-glob '…'"`
- *  lines in deploy.sh. This file keeps NO list of its own. It parses
+ *  and `UPLOAD_LAST+=…` lines in deploy.sh, and ASSET_WAIT_SECONDS.
+ *  This file keeps NO list of its own. It parses
  *  deploy.sh and applies lftp's own matching rules, so both deploy
  *  paths skip exactly the same remote-only files. (Lesson from a
  *  derived project: one exclude list had been copied into four
@@ -35,11 +44,11 @@
  *  legalPlaceholder).
  *
  *  Order of operations: checks → walk → build lines → LEAK CHECK →
- *  only then write. Any failure exits 1 without writing a batch, and
- *  the batch from an earlier run is removed first, so a failed run
- *  never leaves a batch behind that someone could still feed to sftp.
- *  The batch is a build artefact (in the gitignored _temp/): regenerate
- *  it, never edit or commit it.
+ *  only then write. Any failure exits 1 without writing anything, and
+ *  the files from an earlier run are removed first, so a failed run
+ *  never leaves something behind that could still be uploaded.
+ *  They are build artefacts (in the gitignored _temp/): make them
+ *  again, never edit or commit them.
  *
  * ============================================================
  */
@@ -57,19 +66,23 @@ const { loadSiteData } = createRequire(import.meta.url)("./site-data.js");
 // Project root = the folder above scripts/, wherever this is run from.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const LOCAL_DIR = path.resolve(ROOT, process.argv[2] || "_site");
-const OUT_FILE = path.join(ROOT, "_temp", "deploy", "deploy.batch");
+const OUT_DIR = path.join(ROOT, "_temp", "deploy");
+const FILES_BATCH = path.join(OUT_DIR, "1-files.batch");
+const PAGES_BATCH = path.join(OUT_DIR, "2-pages.batch");
+const UPLOAD_SH = path.join(OUT_DIR, "upload.sh");
 
 // Forward-slash path relative to the project root, for log lines and the batch.
 const rel = (p) => path.relative(ROOT, p).split(path.sep).join("/");
 
 const die = (msg) => {
 	console.error("deploy-batch: " + msg);
-	console.error("deploy-batch: no batch written. Do not deploy.");
+	console.error("deploy-batch: nothing written. Do not deploy.");
 	process.exit(1);
 };
 
-// A stale batch from an earlier run must not survive a failed one.
-rmSync(OUT_FILE, { force: true });
+// What an earlier run wrote must not survive a failed one. deploy.batch is from
+// before the pages went last: everything in one go.
+for (const file of [FILES_BATCH, PAGES_BATCH, UPLOAD_SH, path.join(OUT_DIR, "deploy.batch")]) rmSync(file, { force: true });
 
 // --- .env: the same file deploy.sh reads --------------------------------------
 // Only DEPLOY_* keys, parsed as plain KEY=value text (never executed), CRLF-safe.
@@ -91,12 +104,13 @@ const user = env("DEPLOY_USER");
 const key = env("DEPLOY_KEY");
 
 // Same allowlists as deploy.sh. They also keep every value safe inside the
-// double-quoted batch lines and the printed sftp command.
+// double-quoted batch lines and upload.sh.
+if (!host || !user) die("DEPLOY_HOST or DEPLOY_USER not set in .env or the environment.");
 if (!remote) die("DEPLOY_REMOTE not set in .env or the environment.");
 if (!/^[A-Za-z0-9._/~-]+$/.test(remote)) die("DEPLOY_REMOTE contains invalid characters.");
-if (host && !/^[A-Za-z0-9.-]+$/.test(host)) die("DEPLOY_HOST contains invalid characters.");
-if (user && !/^[A-Za-z0-9._-]+$/.test(user)) die("DEPLOY_USER contains invalid characters.");
-// DEPLOY_KEY ends up inside the printed `sftp -i "…"` command (and, in
+if (!/^[A-Za-z0-9.-]+$/.test(host)) die("DEPLOY_HOST contains invalid characters.");
+if (!/^[A-Za-z0-9._-]+$/.test(user)) die("DEPLOY_USER contains invalid characters.");
+// DEPLOY_KEY ends up inside the `sftp -i "…"` command in upload.sh (and, in
 // deploy.sh, inside the ssh command lftp hands to a shell), so it gets an
 // allowlist like the others. Spaces are allowed: the default key lives under
 // /c/Users/<name>/.ssh/, and the path is quoted wherever it is used.
@@ -212,22 +226,39 @@ if (/<!-- legalPlaceholder: true/.test(builtText("legal/index.html"))) {
 	die(`${rel(LOCAL_DIR)}/legal/index.html is still the placeholder legal text: set legalPlaceholder: false in src/legal.njk (after replacing the text) and rebuild.`);
 }
 
-// --- The exclude list, read straight out of deploy.sh ---------------------------
-// The list = the active EXCLUDES= / EXCLUDES+= lines, plus any --exclude-glob
+// --- The two lists, read straight out of deploy.sh --------------------------------
+// EXCLUDES = the active EXCLUDES= / EXCLUDES+= lines, plus any --exclude-glob
 // written straight onto the mirror line (some derived projects' deploy.sh do that).
-const mirrorLine = code.find((l) => /\bmirror\b.*--reverse/.test(l));
-if (!mirrorLine) die("no `mirror --reverse` line found in deploy.sh. Its shape changed; refusing to guess.");
+// UPLOAD_LAST = its lines, written the same way.
+const mirrorLines = code.filter((l) => /\bmirror\b.*--reverse/.test(l));
+if (!mirrorLines.length) die("no `mirror --reverse` line found in deploy.sh. Its shape changed; refusing to guess.");
 const isExcludesLine = (l) => /^\s*EXCLUDES\+?=/.test(l);
-const listText = [...code.filter(isExcludesLine), mirrorLine].join("\n");
-const patterns = [...listText.matchAll(/--exclude-glob\s+'([^']+)'/g)].map((m) => m[1]);
-const flagCount = (listText.match(/--exclude-glob\b/g) || []).length;
-if (flagCount !== patterns.length) {
-	die("deploy.sh has an --exclude-glob that isn't followed by a 'single-quoted' pattern. Quote it the same way as the others.");
+const isLastLine = (l) => /^\s*UPLOAD_LAST\+?=/.test(l);
+function globs(lines) {
+	const text = lines.join("\n");
+	const found = [...text.matchAll(/--exclude-glob\s+'([^']+)'/g)].map((m) => m[1]);
+	if (found.length !== (text.match(/--exclude-glob\b/g) || []).length) {
+		die("deploy.sh has an --exclude-glob that isn't followed by a 'single-quoted' pattern. Quote it the same way as the others.");
+	}
+	return found;
 }
+const patterns = globs([...code.filter(isExcludesLine), ...mirrorLines]);
 const usesVariable = code.some(isExcludesLine);
-if (usesVariable && !/\$\{?EXCLUDES\}?/.test(mirrorLine)) {
-	die("deploy.sh defines EXCLUDES but its mirror line doesn't pass $EXCLUDES to lftp. The two deploy paths would disagree.");
+if (usesVariable && !mirrorLines.every((l) => /\$\{?EXCLUDES\}?/.test(l))) {
+	die("deploy.sh defines EXCLUDES but a mirror line doesn't pass $EXCLUDES to lftp. The two deploy paths would disagree.");
 }
+const lastPatterns = globs(code.filter(isLastLine));
+if (!lastPatterns.length) {
+	die("deploy.sh has no UPLOAD_LAST list, so the pages can't go last. Copy that block from the deploy.sh of the boilerplate this site was made from.");
+}
+// The full mirror, the one that deletes, comes last. One without --delete runs
+// before it and must leave the pages alone.
+if (!mirrorLines.every((l) => /--delete\b/.test(l) || /\$\{?UPLOAD_LAST\}?/.test(l))) {
+	die("a mirror line in deploy.sh has neither --delete nor $UPLOAD_LAST. It would send the pages too early.");
+}
+const waitMatch = codeText.match(/^ASSET_WAIT_SECONDS=(\d+)\s*$/m);
+const WAIT = waitMatch ? Number(waitMatch[1]) : 120;
+if (!waitMatch) console.log("deploy-batch: ASSET_WAIT_SECONDS not found in deploy.sh, using 120.");
 if (!patterns.length) {
 	if (!usesVariable) die("no EXCLUDES list or --exclude-glob flags found in deploy.sh. Its shape changed; refusing to guess.");
 	console.log("deploy-batch: deploy.sh has no active excludes; every file in the build will be uploaded.");
@@ -244,7 +275,7 @@ if (!patterns.length) {
 // Only '*' and literal characters are supported here. Anything fancier aborts,
 // rather than letting an excluded file slip into the batch unnoticed.
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const rules = patterns.map((p) => {
+const toRule = (p) => {
 	if (p.startsWith("/")) {
 		die(`exclude '${p}' starts with '/'. lftp then matches nothing at all; drop the leading slash in deploy.sh.`);
 	}
@@ -256,7 +287,9 @@ const rules = patterns.map((p) => {
 		slashes: (p.match(/\//g) || []).length,
 		re: new RegExp("^" + p.split("*").map(escapeRe).join("[^/]*") + "$"),
 	};
-});
+};
+const rules = patterns.map(toRule);
+const lastRules = lastPatterns.map(toRule);
 
 function matches(rule, relPath) {
 	// Walk back from the end of the path, past as many '/' as the pattern has.
@@ -309,11 +342,7 @@ const odd = [...dirs, ...files].filter((r) => /["\\*?[\]\r\n]/.test(r));
 if (odd.length) die("file names sftp can't take literally: " + odd.slice(0, 5).join(", "));
 
 const localPrefix = rel(LOCAL_DIR);
-const lines = [
-	// '-' prefix: an existing folder makes mkdir fail; '-' tells sftp to carry on.
-	...dirs.map((d) => `-mkdir "${remote}/${d}"`),
-	...files.map((f) => `put "${localPrefix}/${f}" "${remote}/${f}"`),
-];
+const put = (f) => `put "${localPrefix}/${f}" "${remote}/${f}"`;
 
 // --- Leak check, BEFORE the write -------------------------------------------------
 // A second, independent pass: every uploaded path AND every folder above it is
@@ -330,6 +359,10 @@ const leaks = [
 	...dirs.filter((d) => ancestorsAndSelf(d, true).some(excluded)),
 	...files.filter((f) => ancestorsAndSelf(f, false).some(excluded)),
 ];
+// A page, or anything in a folder that waits as a whole.
+const goesLast = (f) => ancestorsAndSelf(f, false).some((part) => lastRules.some((rule) => matches(rule, part)));
+const pages = files.filter(goesLast);
+const others = files.filter((f) => !goesLast(f));
 
 console.log("deploy-batch: excludes (from deploy.sh): " + (patterns.length ? patterns.join(", ") : "none"));
 if (skipped.length) {
@@ -341,19 +374,62 @@ if (leaks.length) {
 	die("leak check failed.");
 }
 
-mkdirSync(path.dirname(OUT_FILE), { recursive: true });
-writeFileSync(OUT_FILE, lines.join("\n") + "\n");
-console.log(`deploy-batch: ${dirs.length} folders, ${files.length} files → ${rel(OUT_FILE)} (leak check: clean)`);
-
-// --- How to upload it ---------------------------------------------------------------
-// Run from the project root: the put lines use paths relative to it. Same ssh
-// options as deploy.sh, so it fails fast instead of waiting at a prompt.
+// --- upload.sh: the order, the wait and the check -----------------------------------
+// Same ssh options as deploy.sh, so it fails at once instead of waiting at a prompt.
+const quote = (text) => `'${text.replaceAll("'", "'\\''")}'`;
 const keyArg = key ? `"${key}"` : "~/.ssh/id_ed25519";
 const hostKey = env("DEPLOY_STRICT_HOSTKEY") === "1" ? "yes" : "accept-new";
-const target = user && host ? `${user}@${host}` : "$DEPLOY_USER@$DEPLOY_HOST";
+const sftp = `sftp -i ${keyArg} -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=${hostKey}`;
+const uploadSh = `#!/usr/bin/env bash
+# Written by scripts/deploy-batch.mjs, together with the two batches beside it.
+# Uploads the site: adds and overwrites, never deletes. Don't edit this file.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+BUILD=${quote(localPrefix)}
+
+# The batches belong to the build they were made from. If something in it is
+# newer than they are (a new build, or \`npm run watch\` after a save), then new
+# pages would go up with old files.
+stop_if_changed() {
+  local changed
+  changed=$(find "$BUILD" -newer ${rel(PAGES_BATCH)} -print -quit)
+  if [ -n "$changed" ]; then
+    echo "upload.sh: $changed changed after the batches were made. $1" >&2
+    echo "  Stop npm run watch, then: npm run build && npm run deploy:batch, and run this again." >&2
+    exit 1
+  fi
+}
+
+stop_if_changed "Nothing was uploaded."
+echo "1 of 2: everything except the pages (${others.length} files). \"Failure\" lines about folders that exist are harmless."
+${sftp} -b ${rel(FILES_BATCH)} ${user}@${host}
+
+echo
+echo "Waiting ${WAIT} seconds, until the server has forgotten the old file sizes ..."
+sleep ${WAIT}
+
+stop_if_changed "The pages were NOT uploaded, so the live site still shows the old version."
+echo "2 of 2: the pages (${pages.length} files)."
+${sftp} -b ${rel(PAGES_BATCH)} ${user}@${host}
+
+echo
+CHECK=0
+node scripts/check-live.mjs "$BUILD" || CHECK=$?
+case "$CHECK" in
+  0) echo "Upload complete." ;;
+  2) echo "Upload complete, but not checked: see the reason above." ;;
+  *) echo "upload.sh: uploaded, but the check failed: see above." >&2; exit 1 ;;
+esac
+`;
+
+mkdirSync(OUT_DIR, { recursive: true });
+// '-' before mkdir: a folder that exists makes it fail, and '-' tells sftp to carry on.
+writeFileSync(FILES_BATCH, [...dirs.map((d) => `-mkdir "${remote}/${d}"`), ...others.map(put)].join("\n") + "\n");
+writeFileSync(UPLOAD_SH, uploadSh);
+// Last, because its time is what "changed after the batches were made" means.
+writeFileSync(PAGES_BATCH, pages.map(put).join("\n") + "\n");
+console.log(`deploy-batch: ${dirs.length} folders, ${others.length} files, and ${pages.length} pages last → ${rel(OUT_DIR)}/ (leak check: clean)`);
 console.log("");
 console.log("Upload it (additive: overwrites + adds, never deletes), from the project root:");
-console.log(
-	`  sftp -i ${keyArg} -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=${hostKey} -b ${rel(OUT_FILE)} ${target}`,
-);
-console.log('"Failure" lines from -mkdir on folders that already exist are expected and harmless.');
+console.log(`  bash ${rel(UPLOAD_SH)}`);
+console.log(`It takes at least ${WAIT} seconds: the pages wait until the server has forgotten the old file sizes.`);

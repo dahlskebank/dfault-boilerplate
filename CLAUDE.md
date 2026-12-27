@@ -30,7 +30,7 @@ repo (README.md → "Starting a new site"). Fixes made in a derived site are por
 - `npm run bump:patch|minor|major`: bumps the footer version in site.json, plus package.json and package-lock.json.
 - Deploy only when Daniel asks. `npm run deploy` = build + `deploy.sh` (lftp `mirror --delete` to production);
   `DRY_RUN=1 ./deploy.sh _site` previews it. lftp hangs in a shell without a terminal (Claude's): use the additive
-  `npm run deploy:batch` (`node scripts/deploy-batch.mjs`) and its printed sftp command. See docs/deploy.md.
+  `npm run deploy:batch`, then `bash _temp/deploy/upload.sh` (Bash timeout 600000: the pages wait two minutes). See docs/deploy.md.
 
 ## Boilerplate conventions
 
