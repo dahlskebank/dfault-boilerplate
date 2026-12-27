@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Deploy local _site/ to a webhotel via lftp + SFTP key auth.
 # Usage: ./deploy.sh [LOCAL_DIR]                      (real deploy)
-#        DRY_RUN=1 ./deploy.sh [LOCAL_DIR]            (preview only, no changes)
+#        ./deploy.sh [LOCAL_DIR] --dry-run            (preview only, no changes)
+#        DRY_RUN=1 ./deploy.sh [LOCAL_DIR]            (the same)
+#        npm run deploy --dry-run                     (build, then the same)
 #
 # Requires in .env (no quotes around values):
 #   DEPLOY_HOST    e.g. login.domeneshop.no
@@ -45,7 +47,33 @@ if [ -f .env ]; then
   done < <(grep -v '^[[:space:]]*#' .env)
 fi
 
-LOCAL_DIR="${1:-_site}"
+# --- Preview or real deploy? ---------------------------------------------------
+# Asking for a preview must never end in a real deploy, so every way of asking
+# counts, and anything this script doesn't understand stops it:
+#   - DRY_RUN with any value except 0: 1, true, yes ...
+#   - --dry-run as an argument, before or after the folder.
+#     `npm run deploy -- --dry-run` hands it on to this script.
+#   - `npm run deploy --dry-run`, without the extra --. npm then keeps the flag
+#     for itself, and all we get is the variable npm_config_dry_run=true.
+# PREVIEW is the one answer; everything below looks at that and nothing else.
+PREVIEW=""
+if [ -n "${DRY_RUN:-}" ] && [ "$DRY_RUN" != "0" ]; then PREVIEW=1; fi
+if [ "${npm_config_dry_run:-}" = "true" ]; then PREVIEW=1; fi
+
+LOCAL_DIR=""
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) PREVIEW=1 ;;
+    -*) echo "deploy.sh: unknown option '$arg'. The only one is --dry-run. Nothing was deployed." >&2; exit 1 ;;
+    *)
+      if [ -n "$LOCAL_DIR" ]; then
+        echo "deploy.sh: got two folders, '$LOCAL_DIR' and '$arg'. Nothing was deployed." >&2
+        exit 1
+      fi
+      LOCAL_DIR="$arg" ;;
+  esac
+done
+LOCAL_DIR="${LOCAL_DIR:-_site}"
 
 : "${DEPLOY_HOST:?DEPLOY_HOST not set in .env}"
 : "${DEPLOY_USER:?DEPLOY_USER not set in .env}"
@@ -203,7 +231,7 @@ fi
 
 DRY_FLAG=""
 MODE_LABEL="DEPLOY"
-if [ "${DRY_RUN:-}" = "1" ]; then
+if [ -n "$PREVIEW" ]; then
   DRY_FLAG="--dry-run"
   MODE_LABEL="DRY-RUN (no changes will be made)"
 fi
@@ -290,8 +318,8 @@ bye
 EOF
 
 echo
-if [ "${DRY_RUN:-}" = "1" ]; then
-  echo "Dry-run complete. No changes were made. Re-run without DRY_RUN=1 to deploy for real."
+if [ -n "$PREVIEW" ]; then
+  echo "Dry-run complete. No changes were made. Run it again without DRY_RUN or --dry-run to deploy for real."
 else
   echo "Deploy complete."
 fi
