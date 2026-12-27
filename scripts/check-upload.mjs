@@ -82,7 +82,13 @@ export function pageAssets(localDir, siteHost) {
 			if (isFile(file)) found.set(url.pathname + url.search, file);
 		}
 	}
-	return [...found].map(([url, file]) => ({ url, file })).sort((a, b) => (a.url < b.url ? -1 : 1));
+	// A file that has a ?v= somewhere is loaded with it. Its bare name is then only
+	// mentioned, by a script that looks for its tag, for example.
+	const withQuery = new Set([...found].filter(([url]) => url.includes("?")).map(([, file]) => file));
+	return [...found]
+		.filter(([url, file]) => url.includes("?") || !withQuery.has(file))
+		.map(([url, file]) => ({ url, file }))
+		.sort((a, b) => (a.url < b.url ? -1 : 1));
 }
 
 /* --- One answer ---------------------------------------------- */
