@@ -436,12 +436,13 @@ PHP / Node references the absolute path through a per-environment, gitignored `s
 
 **Mental test for what belongs in `.data/`:**
 
-> "If I `rm -rf` the project tomorrow, do I want this back?" → yes → `.data/`
+> "Does the running site, or its build, use this file?" → no → not in `.data/`
 >
-> "If I deploy with `--delete` tomorrow, must this survive?" → yes → `.data/`
+> "It does. Must it survive a rebuild and a deploy with `--delete`?" → yes → `.data/`
 
 **What does NOT belong:**
 
+- Backups: `.bak` copies, downloaded exports, old versions kept just in case. They go on another disk, or nowhere
 - Source code, build output (`_site/`)
 - Public assets (must be web-accessible)
 - Apache `.htpasswd` files (Apache reads them at request time, not your project)

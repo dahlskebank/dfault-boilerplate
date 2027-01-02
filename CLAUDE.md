@@ -75,4 +75,7 @@ entry points, README.md, CLAUDE.md and LICENSE only. Ask before adding anything 
   server paths, credentials or customer data into `docs/`; keep such material in `_temp/` (ignored).
 - Orientation for a new session belongs in this file, not in a HANDOFF.md.
 - A finished review is saved in `docs/reviews/` (or in the ignored `_temp/reviews/` when it holds material that must not be public); memory may point to it but never replaces it.
-- Backups, runtime data and heavy binary masters live outside the project in `.data/<project>/` beside the project folders (on Daniel's machine: `E:/www/.data/<project>/`; see README → Runtime data).
+- `.data/<project>/` beside the project folders (on Daniel's machine: `E:/www/.data/<project>/`; see README → Runtime data) is only for
+  files the running site or its build uses: databases, uploads, logs, caches, and media too big for git. It is not a backup folder. Not
+  everything needs a backup: heavy originals the site doesn't use can stay in `_temp/`. What is worth keeping goes on another disk
+  (`D:/ADX/www_backup/<project>/`).
